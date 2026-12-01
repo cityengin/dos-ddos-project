@@ -1,0 +1,17 @@
+{
+  "name": "A",
+  "desc": "1 nguon SYN (khong spoof)",
+  "truth": "DoS",
+  "mode": "syn",
+  "spoof": false,
+  "sources": [
+    "attacker1"
+  ],
+  "victim": "172.30.0.10",
+  "pps": 150,
+  "intensity": "paced",
+  "attack_start": "00:53:01",
+  "attack_end": "00:53:22",
+  "attack_start_ms": 1795801981921,
+  "csv": "detection/A.csv"
+}

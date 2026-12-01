@@ -139,7 +139,7 @@ def main():
     if csvf:
         csvf.write("time,pps,syn_s,ack_s,udp_s,dns_s,h_src,h_dport,n_src,alert" +
                    (",ml_verdict,ml_conf" if ml else "") +
-                   (",blocked_src,blocked_pps" if args.block else "") + "\n")
+                   (",blocked_src,blocked_pps" if args.block else "") + ",ts_ms\n")
 
     # ====== chon BACKEND dem goi ======
     # Hai backend cung tra ve (packets, syn, ack, udp, dns, src_counter, dport_counter) cho moi cua so,
@@ -339,6 +339,8 @@ def main():
                 row += ",%s,%s" % (ml_verdict or "", ("%.3f" % ml_conf) if ml_conf is not None else "")
             if is_blocking:
                 row += ",%d,%.0f" % (blocked_src, blocked_pps)
+            # ts_ms: epoch ms luc ra quyet dinh (sau luat + ML) -> do do tre phat hien chinh xac den ms
+            row += ",%d" % int(time.time() * 1000)
             csvf.write(row + "\n")
             csvf.flush()
 

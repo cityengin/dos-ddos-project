@@ -37,9 +37,6 @@ dashboard/*.log
 npm-debug.log*
 
 # ===== Local tooling / IDE / editors =====
-CLAUDE.md
-claude.md
-.claude/
 .vscode/
 .idea/
 *.code-workspace

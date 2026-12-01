@@ -40,7 +40,10 @@ python experiments/run_scenarios.py
 python analysis/metrics.py detection/A.csv --truth DoS
 python analysis/metrics.py detection/B.csv --truth DDoS
 python analysis/metrics.py detection/C.csv --truth DDoS
+python analysis/detect_latency.py detection      # do tre phat hien theo ms cho moi kich ban
 ```
+
+Độ trễ phát hiện (ms) = `ts_ms` của cửa sổ đầu tiên có cảnh báo (detector ghi epoch ms lúc ra quyết định vào cột cuối của CSV) trừ `attack_start_ms` trong `{name}.meta.json` (ngay sau khi tiến trình tấn công đầu tiên khởi động). Lần chạy lưu trong `results/latency_ms/` (28/11/2026): A 752, B 288, C 365, D 1328, E 340 (báo nhầm), U_dos 323, U 414, I 378, DNS 1069 ms — chủ yếu là phần còn lại của cửa sổ 1 s đang mở khi tấn công bắt đầu; D sang cửa sổ thứ hai vì cửa sổ đầu chỉ có 5 SYN.
 
 **Kết quả kỳ vọng (phát hiện ngay cửa sổ đầu tiên, không cảnh báo ngoài thời gian tấn công).** Giá trị dưới đây là trung vị của lần chạy lưu trong `results/final/` (31/10/2026); con số cụ thể thay đổi theo máy:
 

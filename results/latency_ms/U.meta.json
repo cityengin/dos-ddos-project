@@ -1,0 +1,22 @@
+{
+  "name": "U",
+  "desc": "6 nguon UDP flood (L4 volumetric)",
+  "truth": "DDoS",
+  "mode": "udp",
+  "spoof": true,
+  "sources": [
+    "attacker1",
+    "attacker2",
+    "attacker3",
+    "attacker4",
+    "attacker5",
+    "attacker6"
+  ],
+  "victim": "172.30.0.10",
+  "pps": 400,
+  "intensity": "paced",
+  "attack_start": "00:56:52",
+  "attack_end": "00:57:13",
+  "attack_start_ms": 1795802212160,
+  "csv": "detection/U.csv"
+}

@@ -1,0 +1,22 @@
+{
+  "name": "I",
+  "desc": "6 nguon ICMP echo flood (L3 ping)",
+  "truth": "DDoS",
+  "mode": "icmp",
+  "spoof": true,
+  "sources": [
+    "attacker1",
+    "attacker2",
+    "attacker3",
+    "attacker4",
+    "attacker5",
+    "attacker6"
+  ],
+  "victim": "172.30.0.10",
+  "pps": 400,
+  "intensity": "paced",
+  "attack_start": "00:57:30",
+  "attack_end": "00:57:51",
+  "attack_start_ms": 1795802250712,
+  "csv": "detection/I.csv"
+}

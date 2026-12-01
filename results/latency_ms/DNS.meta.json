@@ -1,0 +1,17 @@
+{
+  "name": "DNS",
+  "desc": "DNS amplification qua reflector .30 (reflection)",
+  "truth": "DoS",
+  "mode": "dns_amp",
+  "spoof": true,
+  "sources": [
+    "attacker1"
+  ],
+  "victim": "172.30.0.10",
+  "pps": 300,
+  "intensity": "paced",
+  "attack_start": "00:58:09",
+  "attack_end": "00:58:30",
+  "attack_start_ms": 1795802289222,
+  "csv": "detection/DNS.csv"
+}

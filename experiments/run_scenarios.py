@@ -83,6 +83,7 @@ def run_one(name, baseline, duration, cooldown, pps_override=None,
     # 3) tan cong
     t_start = dt.datetime.now().strftime("%H:%M:%S")
     used = ATTACKERS[:s["n"]]
+    t_start_ms = None   # epoch ms ngay sau khi tien trinh tan cong dau tien da khoi dong
     print(f"[*] TAN CONG {duration}s tu {len(used)} nguon: {', '.join(used)}")
     for a in used:
         if s["mode"] == "syn":
@@ -126,6 +127,8 @@ def run_one(name, baseline, duration, cooldown, pps_override=None,
             cmd = ["timeout", str(duration), "ab", "-k", "-c", str(conc),
                    "-t", str(max(duration - 1, 1)), "-n", "100000000", "http://%s/" % VICTIM]
         dexec(a, *cmd, detach=True)
+        if t_start_ms is None:
+            t_start_ms = int(time.time() * 1000)
 
     time.sleep(duration + 1)
     t_end = dt.datetime.now().strftime("%H:%M:%S")
@@ -139,7 +142,8 @@ def run_one(name, baseline, duration, cooldown, pps_override=None,
     meta = dict(name=name, desc=s["desc"], truth=s["truth"], mode=s["mode"],
                 spoof=s["spoof"], sources=used, victim=VICTIM, pps=eff_pps,
                 intensity=("max" if is_max else "paced"),
-                attack_start=t_start, attack_end=t_end, csv=host_csv)
+                attack_start=t_start, attack_end=t_end, attack_start_ms=t_start_ms,
+                csv=host_csv)
     with open(os.path.join(OUT_DIR, f"{name}.meta.json"), "w") as f:
         json.dump(meta, f, indent=2)
     print(f"[*] Xong {name} -> {host_csv} (tan cong {t_start}..{t_end})")

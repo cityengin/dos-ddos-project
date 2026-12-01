@@ -1,0 +1,18 @@
+{
+  "name": "D",
+  "desc": "low-rate SYN spoof (duoi nguong)",
+  "truth": "DDoS",
+  "mode": "syn",
+  "spoof": true,
+  "sources": [
+    "attacker1",
+    "attacker2"
+  ],
+  "victim": "172.30.0.10",
+  "pps": 12,
+  "intensity": "paced",
+  "attack_start": "00:54:56",
+  "attack_end": "00:55:18",
+  "attack_start_ms": 1795802096986,
+  "csv": "detection/D.csv"
+}

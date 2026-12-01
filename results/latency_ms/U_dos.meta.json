@@ -1,0 +1,17 @@
+{
+  "name": "U_dos",
+  "desc": "1 nguon UDP flood (L4 volumetric)",
+  "truth": "DoS",
+  "mode": "udp",
+  "spoof": false,
+  "sources": [
+    "attacker1"
+  ],
+  "victim": "172.30.0.10",
+  "pps": 400,
+  "intensity": "paced",
+  "attack_start": "00:56:13",
+  "attack_end": "00:56:34",
+  "attack_start_ms": 1795802173873,
+  "csv": "detection/U_dos.csv"
+}

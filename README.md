@@ -448,9 +448,11 @@ docker compose ps
 │
 ├── analysis/                     # Tiện ích phân tích và biểu đồ hóa sau thực nghiệm
 │   ├── metrics.py                # Tính toán độ trễ phát hiện, Precision, Recall, F1
+│   ├── detect_latency.py         # Độ trễ phát hiện theo ms (cột ts_ms + attack_start_ms)
 │   └── plot_attack.py            # Vẽ đồ thị diễn biến lưu lượng từ file log CSV
 │
 ├── results/final/                # Dữ liệu đo đạc CSV và hình ảnh biểu đồ chính thức
+├── results/latency_ms/           # Lần chạy lại có mốc ms, dùng cho cột độ trễ (Bảng 6 báo cáo)
 └── docs/                         # Tài liệu thuyết minh lý thuyết và hướng dẫn kỹ thuật
     ├── LyThuyet_DoS_DDoS.md      # Cẩm nang lý thuyết toàn diện về tấn công & phát hiện
     ├── MULTI_MACHINE.md          # Hướng dẫn chi tiết thiết lập bài lab 3 máy thật qua WiFi
