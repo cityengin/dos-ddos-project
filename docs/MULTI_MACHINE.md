@@ -139,7 +139,7 @@ sudo .venv/bin/python3 detection/detector.py \
 #### Bước 3: Chiếu lên màn hình Máy chiếu
 - Mở trình duyệt web truy cập: **`http://localhost:3000`**.
 - Bấm phím **F11** để hiển thị toàn màn hình.
-- Màn hình sẽ hiển thị 11 đồ thị sóng đặc trưng thời gian thực, banner xanh **BENIGN**, thẻ Web Service trạng thái **UP (200) 1ms** và thanh gạt phòng thủ `[🛡️ Phòng thủ: TẮT]`.
+- Màn hình sẽ hiển thị biểu đồ lưu lượng và bảng 11 đặc trưng thời gian thực, banner xanh **BENIGN**, thẻ Web Service trạng thái **UP (200) 1ms** và thanh gạt phòng thủ `[🛡️ Phòng thủ: TẮT]`.
 
 ---
 
@@ -179,7 +179,7 @@ Mở trình duyệt: **`http://localhost:4000`**.
 
 | Pha | Hành động trên 2 máy Attacker | Hiện tượng quan sát trên Màn hình Victim (Máy chiếu) | Ý nghĩa Kỹ thuật / Đánh giá |
 |---|---|---|---|
-| **Pha 1: Trạng thái Bình thường (Baseline)** | Cả 2 Attacker chưa bấm gì. | • Banner xanh lá: **BENIGN (An toàn &middot; Không có tấn công)**.<br>• 11 đồ thị phẳng lặng (0–10 pps).<br>• Web Service: **UP (200) 1–2ms**.<br>• Thanh trượt phòng thủ ở trạng thái: `[🛡️ Phòng thủ: TẮT]`. | Hệ thống giám sát thụ động nền mạng, ghi nhận độ trễ dịch vụ lý tưởng. |
+| **Pha 1: Trạng thái Bình thường (Baseline)** | Cả 2 Attacker chưa bấm gì. | • Banner xanh lá: **BENIGN (An toàn &middot; Không có tấn công)**.<br>• Biểu đồ lưu lượng phẳng lặng và bảng 11 đặc trưng ở mức thấp (0–10 pps).<br>• Web Service: **UP (200) 1–2ms**.<br>• Thanh trượt phòng thủ ở trạng thái: `[🛡️ Phòng thủ: TẮT]`. | Hệ thống giám sát thụ động nền mạng, ghi nhận độ trễ dịch vụ lý tưởng. |
 | **Pha 2: Tấn công DoS đơn nguồn** | **Attacker 1:** Bấm nút `[Kịch bản A: SYN Flood (Direct IP)]`.<br>*(Attacker 2 đứng yên)* | • Banner lập tức đổi sang màu cam: **DoS [SYN Flood (L4)]**.<br>• Cả Rule và AI ML cùng phát hiện DoS (Confidence &ge; 98%).<br>• Đồ thị PPS & SYN/s vọt lên ~500–1000 pps.<br>• **Số nguồn n_src = 1**, Entropy $H(src) \approx 0.00$.<br>• Bảng IP hiển thị rõ IP của Attacker 1.<br>&rarr; *Attacker 1 bấm **[STOP ALL TRAFFIC]** &rarr; Hệ thống hạ nhiệt về BENIGN.* | Chứng minh khả năng phân loại chính xác DoS (1 nguồn tập trung) nhờ chỉ số Entropy $H(src) = 0$. |
 | **Pha 3: Tấn công DDoS đa nguồn & DNS Amplification** | **Attacker 1:** Bấm `[Kịch bản B: SYN Spoofed]`.<br>**Attacker 2:** Bấm `[Kịch bản C: HTTP Paced]` hoặc `[Kịch bản DNS: Amplification]`. | • Banner chuyển sang đỏ rực: **DDoS [SYN Flood]** / **[DNS amp]**.<br>• **Số nguồn n_src nhảy vọt lên hàng trăm/nghìn IP**.<br>• **Entropy H(src) tăng vọt > 7.0–8.0 bits**.<br>• Cột đồ thị **DNS/s** vọt lên cao khi có DNS reflection.<br>• Thẻ Web Service: chuyển sang **SLOW** hoặc **ERR / TIMEOUT** do nghẽn mạng! | Minh họa sự khác biệt bản chất giữa DoS và DDoS: phân tán nguồn cao làm vọt Entropy $H(src)$ và khiến dịch vụ web bị nghẽn thực sự. |
 | **Pha 4: Bật Phòng thủ Closed-loop IPS (Thao tác Đắt giá Nhất)** | Hai máy Attacker vẫn đang tiếp tục phát tải DDoS mạnh mẽ. | • Ngay trên máy chiếu, bạn dùng chuột **gạt thanh trượt [🛡️ Phòng thủ: BẬT]**.<br>• Nút gạt chuyển sang xanh ngọc, hộp eBPF Mitigation viền xanh rực rỡ.<br>• Số đếm **drop/s nhảy vọt lên hàng nghìn gói/giây** (XDP_DROP drop tại card mạng trước khi gói vào Linux network stack).<br>• Thẻ **Web Service lập tức hồi sinh: UP (200) 1ms** trước mắt Thầy Cô! | Chứng minh năng lực giảm thiểu thiệt hại vượt trội của cơ chế In-Kernel Mitigation (eBPF/XDP Closed-loop IPS). |

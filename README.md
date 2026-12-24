@@ -361,7 +361,7 @@ sudo .venv/bin/python3 detection/detector.py \
     --stream | node dashboard/server.js --victim 192.168.1.100
 ```
 > ⚠️ `--engine ebpf` cần BCC (`python3-bpfcc`, kernel headers) và `.venv` tạo với `--system-site-packages` — xem cách cài ở [`docs/MULTI_MACHINE.md` mục 1.4](docs/MULTI_MACHINE.md). Với bộ đếm Scapy (bỏ cờ này), công tắc phòng thủ chỉ đổi trạng thái hiển thị, không chặn gói.
-Mở trình duyệt truy cập: **`http://localhost:3000`** (bấm F11 để chiếu toàn màn hình hiển thị 11 đồ thị sóng trực tiếp và thanh gạt phòng thủ IPS).
+Mở trình duyệt truy cập: **`http://localhost:3000`** (bấm F11 để chiếu toàn màn hình hiển thị biểu đồ lưu lượng trực tiếp, bảng 11 đặc trưng và thanh gạt phòng thủ IPS).
 
 #### Bước 2: Thiết lập trên Hai Máy Tấn công (Attacker Laptops)
 - **Trên Laptop Attacker 1 (kiêm DNS Reflector):**
@@ -382,7 +382,7 @@ Mở trình duyệt truy cập: **`http://localhost:3000`** (bấm F11 để chi
   3. Bấm nút **[🔍 Kiểm tra Kết nối]**: Đèn xanh `🟢 SẴN SÀNG: Ping OK | HTTP 200 OK` báo hiệu đã thông mạng và sẵn sàng phát tải.
 
 #### Bước 3: Kịch bản Trình diễn 4 Pha trước Hội đồng
-1. **Pha 1 (Trạng thái Bình thường - Baseline)**: Cả 2 Attacker chưa bấm gì. Victim hiển thị `BENIGN (An toàn)`, 11 đồ thị phẳng lặng (0–10 pps), Web Service: `UP (200) 1ms`. Thanh trượt phòng thủ ở trạng thái `[🛡️ Phòng thủ: TẮT]`.
+1. **Pha 1 (Trạng thái Bình thường - Baseline)**: Cả 2 Attacker chưa bấm gì. Victim hiển thị `BENIGN (An toàn)`, biểu đồ lưu lượng phẳng lặng và bảng 11 đặc trưng ở mức thấp (0–10 pps), Web Service: `UP (200) 1ms`. Thanh trượt phòng thủ ở trạng thái `[🛡️ Phòng thủ: TẮT]`.
 2. **Pha 2 (Tấn công DoS đơn nguồn)**: Attacker 1 bấm `[Kịch bản A: SYN Direct]` &rarr; Victim đổi banner cam `DoS [SYN flood]`, `n_src = 1`, `H(src) ≈ 0.00`. Sau đó Attacker 1 bấm `[STOP ALL TRAFFIC]` để hệ thống tự động hạ nhiệt về `BENIGN`.
 3. **Pha 3 (Tấn công DDoS đa nguồn & DNS Amplification)**: Attacker 1 bấm `[Kịch bản B: SYN Spoofed]`, Attacker 2 bấm `[Kịch bản C: HTTP Paced]` hoặc `[Kịch bản DNS: Amplification]` &rarr; Victim đổi banner đỏ rực `DDoS`, `n_src` tăng vọt lên hàng trăm/nghìn IP, `H(src) > 7.0–8.0 bits`, đồ thị `DNS/s` tăng cao, Web Service bị nghẽn (`SLOW` / `ERR / TIMEOUT`).
 4. **Pha 4 (Kích hoạt Phòng thủ Closed-loop IPS — Đắt giá nhất)**: Ngay trên màn hình máy chiếu, dùng chuột **gạt thanh trượt [🛡️ Phòng thủ: BẬT]** &rarr; eBPF/XDP kích hoạt `XDP_DROP` tại card mạng, số đếm `drop/s` nhảy vọt lên hàng nghìn gói/giây, Web Service của Victim lập tức hồi sinh: **`UP (200) 1ms`** trước mắt Thầy Cô!
@@ -440,7 +440,7 @@ docker compose ps
 ├── dashboard/                    # Bảng điều khiển phòng thủ Victim Defense Console
 │   ├── package.json              # Khai báo phụ thuộc (Express, WebSocket)
 │   ├── server.js                 # Backend Node.js (đọc stream stdin, REST API, probe Nginx)
-│   └── public/                   # Giao diện web người dùng (11 charts, IPS toggle, banner, logs)
+│   └── public/                   # Giao diện web (biểu đồ lưu lượng + bảng 11 đặc trưng, IPS toggle, banner, logs)
 │
 ├── attacker_dashboard/           # Bảng điều khiển phát tải Tấn công (Attacker Console :4000)
 │   ├── package.json              # Khai báo phụ thuộc (Express, WebSocket)
