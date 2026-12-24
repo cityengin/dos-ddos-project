@@ -418,6 +418,8 @@ Mỗi kịch bản chạy ở mức tối đa trong 10 giây, hai lần: chỉ p
 | **DNS amp** — `dns_amp.py --pps 0` | ~2,3k pps | 100% 200 OK, p95 2,0 ms | **94,9%** (`blocked_src=1`) | 100%, p95 2,4 ms |
 | **B / U / I** — giả mạo nguồn | — | — | Token bucket: ~85% SYN (`--block-syn-rate 2000`), ~90% UDP (`--block-udp-rate 1000`), ~95% ICMP (`--block-icmp-rate 500`) — lần đo trước, chưa đo lại | — |
 
+> **Lưu ý:** Lần đo ngày 14/11/2026 gọi `--block` không kèm rate, nhưng do lỗi của detector lúc đó (đã sửa, xem `CHANGELOG.md`) token bucket SYN/UDP/ICMP vẫn bật ngầm ở 2000/1000/500 gói/giây. Vì vậy các số "bật chặn" của A, C và DNS amp là hiệu quả **kết hợp** chặn theo nguồn + token bucket, chưa phải riêng chặn theo nguồn, và cần đo lại.
+
 Ngay cả khi chưa chặn, khách hợp lệ vẫn được phục vụ 100%: SYN cookies chống cạn hàng đợi SYN, nginx phục vụ trang tĩnh rất nhanh, và lab Docker không có giới hạn băng thông nên tấn công thể tích không làm nghẽn được đường truyền. Các kịch bản giả mạo nguồn chưa đo lại vì mạng `dos-lab` không `internal`: gói trả lời của victim tới IP giả có thể đi ra Internet qua NAT của host.
 
 

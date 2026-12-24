@@ -263,7 +263,7 @@ Nhằm đáp ứng yêu cầu xử lý ở tốc độ dây (line-rate), mô-đu
    - **Chặn theo tốc độ nguồn (Per-Source Rate Blocking)**: Bất kỳ IP nguồn nào gửi vượt quá ngưỡng `--block-pps` (ví dụ 300 pps) sẽ bị tự động đưa vào BPF map `blocklist`. Các gói tin tiếp theo từ IP này bị hủy tại XDP (`XDP_DROP`), trước netfilter và ngăn xếp TCP/IP.
    - **Tự động mở khóa (Auto-Expiring TTL `--block-ttl`)**: Mỗi mục trong danh sách chặn tự hết hạn sau một khoảng thời gian (ví dụ 5 giây), tránh việc khóa vĩnh viễn địa chỉ IP.
    - **Token Bucket toàn cục theo giao thức (`--block-syn-rate` / `--block-udp-rate` / `--block-icmp-rate`)**: Khi gặp tấn công giả mạo ngẫu nhiên hàng nghìn IP (không thể chặn theo từng IP cụ thể), cơ chế token bucket trong kernel cắt bỏ phần lưu lượng vượt định mức **theo từng giao thức** — SYN cho SYN flood, UDP cho UDP flood, ICMP cho ICMP flood — bảo vệ hàng đợi kết nối và băng thông của máy chủ. Đo trong lab: `--block-udp-rate 1000` chặn **~90%** UDP flood spoof 6 nguồn; `--block-icmp-rate 500` chặn **~95%** ICMP flood spoof. Đánh đổi: một phần lưu lượng hợp lệ cùng giao thức cũng bị rớt khi vượt ngưỡng.
-   - **Điều khiển động tại thời gian chạy (Dynamic Runtime Control)**: Cờ điều khiển ghi vào `/tmp/detector_block` cho phép Bật/Tắt chế độ chặn trực tiếp từ giao diện Dashboard mà không cần khởi động lại detector.
+   - **Điều khiển động tại thời gian chạy (Dynamic Runtime Control)**: Cờ điều khiển ghi vào `/tmp/detector_block` cho phép Bật/Tắt chế độ chặn trực tiếp từ giao diện Dashboard mà không cần khởi động lại detector. Khi chạy với `--block`, rate bỏ trống hoặc bằng `0` nghĩa là tắt bucket đó; khi bật phòng thủ từ dashboard mà không truyền rate, detector dùng mức mặc định 2000/1000/500 gói/giây.
 
 ### Bảng hiệu quả chặn eBPF/XDP (đo ngày 14/11/2026)
 
@@ -278,6 +278,7 @@ Mỗi kịch bản chạy ở mức tối đa trong 10 giây, hai lần: chỉ p
 
 > [!NOTE]
 > - Ngay cả khi chưa chặn, khách hợp lệ vẫn được phục vụ 100% nhờ SYN cookies của kernel và nginx phục vụ trang tĩnh. Lab Docker chạy trên một máy (card ảo veth) nên **không có giới hạn băng thông** và không tái hiện được nghẽn đường truyền; lợi ích chính của `--block` trong lab là bỏ lưu lượng trước ngăn xếp TCP/IP và kéo độ trễ về mức nền (C: p95 8.1 → 3.5 ms).
+> - Lần đo ngày 14/11/2026 gọi `--block` không kèm rate, nhưng do lỗi của detector lúc đó (đã sửa, xem `CHANGELOG.md`) token bucket SYN/UDP/ICMP vẫn bật ngầm ở 2000/1000/500 gói/giây. Vì vậy các số "bật chặn" của A, C và DNS amp là hiệu quả **kết hợp** chặn theo nguồn + token bucket, chưa phải riêng chặn theo nguồn, và cần đo lại.
 > - Các kịch bản giả mạo nguồn (B/U/I) chưa được đo lại: mạng `dos-lab` không đặt `internal: true` và host bật chuyển tiếp gói, nên gói SYN-ACK/ICMP mà victim gửi tới các IP giả có thể đi ra Internet qua NAT của host. Chỉ nên chạy các kịch bản này khi máy host đã ngắt Internet.
 > - Dữ liệu và script đo: `docs/TESTING.md` mục 7–9.
 

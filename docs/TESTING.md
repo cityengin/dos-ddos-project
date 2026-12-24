@@ -244,7 +244,7 @@ echo "eth0 nhận: $((rx1-rx0))"; awk -F, 'NR>1{s+=$2} END{print "detector đế
 
 ## 8. Cơ chế Phòng thủ Hủy gói Tự động (Closed-Loop XDP Drop, `--block`)
 
-Mặc định detector chạy ở chế độ chỉ phát hiện. Khi thêm cờ `--block` (yêu cầu `--engine ebpf`), nguồn vượt `--block-pps` bị đưa vào blocklist có TTL và gói của nó bị `XDP_DROP`; các cờ `--block-syn-rate/--block-udp-rate/--block-icmp-rate` bật token bucket theo giao thức cho tấn công giả mạo nguồn.
+Mặc định detector chạy ở chế độ chỉ phát hiện. Khi thêm cờ `--block` (yêu cầu `--engine ebpf`), nguồn vượt `--block-pps` bị đưa vào blocklist có TTL và gói của nó bị `XDP_DROP`; các cờ `--block-syn-rate/--block-udp-rate/--block-icmp-rate` bật token bucket theo giao thức cho tấn công giả mạo nguồn. Khi chạy với `--block`, rate bỏ trống hoặc bằng `0` nghĩa là tắt bucket đó; khi bật phòng thủ từ dashboard mà không truyền rate, detector dùng mức mặc định 2000/1000/500 gói/giây. CSV luôn có hai cột `blocked_src,blocked_pps` (bằng 0 khi không chặn).
 
 > [!IMPORTANT]
 > Xóa file điều khiển cũ trước khi đo: `docker exec detector rm -f /tmp/detector_block`. Nếu file này còn giá trị `1` từ lần gạt công tắc trên dashboard trước đó, detector sẽ tự bật chặn ngay khi khởi động, kể cả khi không có `--block`.
@@ -267,6 +267,9 @@ while :; do curl -s -m2 -o /dev/null -w '%{http_code} %{time_total}\n' http://lo
 | **A** — `hping3 -S --flood`, 1 nguồn | ~235k pps (đỉnh ~265k) | 100% 200 OK, p95 2.9 ms | **99.9%** (`blocked_src=1`) | 100%, p95 3.3 ms |
 | **C** — `ab -k -c 500` × 6 nguồn | ~565k pps (đỉnh ~734k) | 100% 200 OK, p95 8.1 ms | Lưu lượng sụp còn **~4.5k pps** (`blocked_src=6`) | 100%, p95 3.5 ms |
 | **DNS amp** — `dns_amp.py --pps 0` | ~2.3k pps | 100% 200 OK, p95 2.0 ms | **94.9%** (`blocked_src=1`) | 100%, p95 2.4 ms |
+
+> [!WARNING]
+> Lần đo ngày 14/11/2026 gọi `--block` không kèm rate, nhưng do lỗi của detector lúc đó (đã sửa, xem `CHANGELOG.md`) token bucket SYN/UDP/ICMP vẫn bật ngầm ở 2000/1000/500 gói/giây. Vì vậy các số "bật chặn" của A, C và DNS amp là hiệu quả **kết hợp** chặn theo nguồn + token bucket, chưa phải riêng chặn theo nguồn, và cần đo lại.
 
 - **Chặn theo nguồn** hiệu quả với tấn công từ nguồn thật (A, C) và với DNS amplification (victim chỉ thấy một số ít reflector thật).
 - **Tấn công giả mạo nguồn (B, U, I):** chặn theo IP vô dụng vì mỗi gói mang một IP mới; token bucket theo giao thức xử lý được — lần đo trước ghi nhận ~85% SYN bị bỏ với `--block-syn-rate 2000`, ~90% UDP với `--block-udp-rate 1000`, ~95% ICMP với `--block-icmp-rate 500` (`blocked_src=0`). Đánh đổi: gói hợp lệ cùng giao thức cũng bị bỏ khi tổng vượt giới hạn. Các số này **chưa được đo lại**: mạng `dos-lab` không `internal` và host bật chuyển tiếp gói, nên SYN-ACK/ICMP mà victim gửi tới IP giả có thể đi ra Internet — chỉ chạy B/U/I khi host đã ngắt Internet.
