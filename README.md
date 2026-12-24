@@ -276,9 +276,24 @@ Mỗi kịch bản chạy ở mức tối đa trong 10 giây, hai lần: chỉ p
 | **DNS amp** — `dns_amp.py --pps 0` | ~2.3k pps | 100% 200 OK, p95 2.0 ms | **94.9%** (`blocked_src=1`) | 100%, p95 2.4 ms |
 | **B / U / I** — giả mạo nguồn | — | — | Token bucket: ~85% SYN (`--block-syn-rate 2000`), ~90% UDP (`--block-udp-rate 1000`), ~95% ICMP (`--block-icmp-rate 500`) — *lần đo trước, chưa đo lại* | — |
 
+### Tách hai lớp phòng thủ (đo 24/12/2026, chỉ kịch bản KHÔNG giả mạo nguồn)
+
+Nhờ sửa lỗi token bucket bật ngầm, mỗi kịch bản được chạy bốn chế độ để tách riêng hai lớp: chỉ phát hiện; chỉ chặn-theo-nguồn (`--block --block-pps 300`, rate token-bucket = 0); chỉ token-bucket (`--block-pps` rất cao để không chặn nguồn, kèm `--block-syn-rate 2000 --block-udp-rate 1000 --block-icmp-rate 500`); và kết hợp. "khách" = tỷ lệ khách hợp lệ nhận 200 OK (GET mỗi 0.2 s từ host). XDP đếm trước rồi mới bỏ gói nên cột pps vẫn là cường độ thật.
+
+| Kịch bản | Chỉ phát hiện | Chặn-theo-nguồn | Token-bucket | Kết hợp |
+|---|---|---|---|---|
+| **A** — SYN 1 nguồn thật (~242k pps) | 0% bỏ, khách 100% | **94.9%** bỏ, khách 100% | 99.0% bỏ, **khách ~62%** | 99.8% bỏ, khách 100% |
+| **C** — HTTP 6 nguồn thật (~493k pps) | 0%, khách 100% | sụp còn ~6k pps (**73%**), khách 100% | **0%**, khách 100% | sụp còn ~50k pps, khách 100% |
+| **DNS amp** — 1 reflector (~2.3k pps) | 0%, khách 100% | **94.5%**, khách 100% | 58.2%, khách 100% | 94.4%, khách 100% |
+
+- **Chặn-theo-nguồn** tự nó xử lý được cả ba kịch bản không giả mạo (đủ số nguồn thật để đưa vào blocklist) mà **không** bỏ nhầm khách hợp lệ — đây là số "sạch" thay cho số gộp cũ.
+- **Token-bucket SYN** cắt mạnh SYN flood (A, 99%) nhưng bỏ nhầm cả SYN hợp lệ nên khách chỉ còn ~62% (mẫu nhỏ nhưng đúng chiều: bucket toàn cục không phân biệt được nguồn). Nó **vô dụng với HTTP flood (C, 0%)** vì lưu lượng `ab` là ACK/dữ liệu sau bắt tay, gần như không có SYN; và chỉ cắt một phần DNS amp (bucket UDP 1000/s so với ~2.3k pps).
+- **Kết hợp** tốt nhất: chặn-theo-nguồn loại thủ phạm trước nên token-bucket hiếm khi chạm khách hợp lệ (A về lại 100%).
+- Token-bucket là lớp **duy nhất** còn tác dụng với tấn công **giả mạo nguồn** (B/U/I), nơi chặn-theo-nguồn vô dụng — các kịch bản đó chưa đo lại (xem ghi chú an toàn).
+
 > [!NOTE]
 > - Ngay cả khi chưa chặn, khách hợp lệ vẫn được phục vụ 100% nhờ SYN cookies của kernel và nginx phục vụ trang tĩnh. Lab Docker chạy trên một máy (card ảo veth) nên **không có giới hạn băng thông** và không tái hiện được nghẽn đường truyền; lợi ích chính của `--block` trong lab là bỏ lưu lượng trước ngăn xếp TCP/IP và kéo độ trễ về mức nền (C: p95 8.1 → 3.5 ms).
-> - Lần đo ngày 14/11/2026 gọi `--block` không kèm rate, nhưng do lỗi của detector lúc đó (đã sửa, xem `CHANGELOG.md`) token bucket SYN/UDP/ICMP vẫn bật ngầm ở 2000/1000/500 gói/giây. Vì vậy các số "bật chặn" của A, C và DNS amp là hiệu quả **kết hợp** chặn theo nguồn + token bucket, chưa phải riêng chặn theo nguồn, và cần đo lại.
+> - Hai lớp phòng thủ đã được **đo tách riêng ngày 24/12/2026** (sau khi sửa lỗi token bucket bật ngầm) — xem bảng "Tách hai lớp phòng thủ" ngay dưới mục này. Số "bật chặn" gộp cũ (A 99.9%, DNS 94.9%) khớp với cột *kết hợp* của bảng mới; còn riêng chặn-theo-nguồn cho A là 94.9%.
 > - Các kịch bản giả mạo nguồn (B/U/I) chưa được đo lại: mạng `dos-lab` không đặt `internal: true` và host bật chuyển tiếp gói, nên gói SYN-ACK/ICMP mà victim gửi tới các IP giả có thể đi ra Internet qua NAT của host. Chỉ nên chạy các kịch bản này khi máy host đã ngắt Internet.
 > - Dữ liệu và script đo: `docs/TESTING.md` mục 7–9.
 

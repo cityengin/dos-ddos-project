@@ -418,9 +418,23 @@ Mỗi kịch bản chạy ở mức tối đa trong 10 giây, hai lần: chỉ p
 | **DNS amp** — `dns_amp.py --pps 0` | ~2,3k pps | 100% 200 OK, p95 2,0 ms | **94,9%** (`blocked_src=1`) | 100%, p95 2,4 ms |
 | **B / U / I** — giả mạo nguồn | — | — | Token bucket: ~85% SYN (`--block-syn-rate 2000`), ~90% UDP (`--block-udp-rate 1000`), ~95% ICMP (`--block-icmp-rate 500`) — lần đo trước, chưa đo lại | — |
 
-> **Lưu ý:** Lần đo ngày 14/11/2026 gọi `--block` không kèm rate, nhưng do lỗi của detector lúc đó (đã sửa, xem `CHANGELOG.md`) token bucket SYN/UDP/ICMP vẫn bật ngầm ở 2000/1000/500 gói/giây. Vì vậy các số "bật chặn" của A, C và DNS amp là hiệu quả **kết hợp** chặn theo nguồn + token bucket, chưa phải riêng chặn theo nguồn, và cần đo lại.
+> **Lưu ý:** Hai lớp phòng thủ đã được **đo tách riêng ngày 24/12/2026** sau khi sửa lỗi token bucket bật ngầm (xem bảng dưới). Số "bật chặn" gộp của lần 14/11 khớp với cột *kết hợp*; cột *chặn-theo-nguồn* mới là hiệu quả riêng của lớp blocklist.
 
-Ngay cả khi chưa chặn, khách hợp lệ vẫn được phục vụ 100%: SYN cookies chống cạn hàng đợi SYN, nginx phục vụ trang tĩnh rất nhanh, và lab Docker không có giới hạn băng thông nên tấn công thể tích không làm nghẽn được đường truyền. Các kịch bản giả mạo nguồn chưa đo lại vì mạng `dos-lab` không `internal`: gói trả lời của victim tới IP giả có thể đi ra Internet qua NAT của host.
+### Tách hai lớp phòng thủ (đo 24/12/2026, chỉ kịch bản KHÔNG giả mạo nguồn)
+
+Mỗi kịch bản chạy bốn chế độ: chỉ phát hiện; chỉ chặn-theo-nguồn (`--block --block-pps 300`, rate token-bucket = 0); chỉ token-bucket (`--block-pps` rất cao để không chặn nguồn, kèm `--block-syn-rate 2000 --block-udp-rate 1000 --block-icmp-rate 500`); và kết hợp. Cột "khách" là tỷ lệ khách hợp lệ nhận 200 OK.
+
+| Kịch bản | Chỉ phát hiện | Chặn-theo-nguồn | Token-bucket | Kết hợp |
+|---|---|---|---|---|
+| **A** — SYN 1 nguồn thật (~242k pps) | 0% bỏ, khách 100% | **94,9%** bỏ, khách 100% | 99,0% bỏ, **khách ~62%** | 99,8% bỏ, khách 100% |
+| **C** — HTTP 6 nguồn thật (~493k pps) | 0%, khách 100% | sụp còn ~6k pps (**73%**), khách 100% | **0%**, khách 100% | sụp còn ~50k pps, khách 100% |
+| **DNS amp** — 1 reflector (~2,3k pps) | 0%, khách 100% | **94,5%**, khách 100% | 58,2%, khách 100% | 94,4%, khách 100% |
+
+- **Chặn-theo-nguồn** tự nó xử lý được cả ba kịch bản không giả mạo mà không bỏ nhầm khách hợp lệ.
+- **Token-bucket SYN** cắt mạnh SYN flood (A) nhưng bỏ nhầm cả SYN hợp lệ nên khách chỉ còn ~62%; **vô dụng với HTTP flood (C, 0%)** vì lưu lượng là ACK sau bắt tay, gần như không có SYN; chỉ cắt một phần DNS amp (bucket UDP 1000/s so với ~2,3k pps).
+- **Kết hợp** tốt nhất vì chặn-theo-nguồn loại thủ phạm trước. Token-bucket là lớp **duy nhất** còn tác dụng với tấn công **giả mạo nguồn** (B/U/I), nơi chặn-theo-nguồn vô dụng — các kịch bản đó chưa đo lại.
+
+Ngay cả khi chưa chặn, khách hợp lệ vẫn được phục vụ 100%: SYN cookies chống cạn hàng đợi SYN, nginx phục vụ trang tĩnh rất nhanh, và lab Docker không có giới hạn băng thông nên tấn công thể tích không làm nghẽn được đường truyền. Các kịch bản giả mạo nguồn chưa đo lại vì mạng `dos-lab` không `internal` và victim ra được Internet (đã kiểm chứng ngày 24/12/2026): gói trả lời của victim tới IP giả có thể đi ra Internet qua NAT của host.
 
 
 ---
