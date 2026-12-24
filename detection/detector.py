@@ -59,6 +59,14 @@ def on_packet(pkt):
             if pkt[UDP].sport == 53:  # UDP tu port 53 = phan hoi DNS -> dau hieu DNS amplification
                 win["dns"] += 1
 
+def block_rates(args):
+    """Rate token-bucket (syn, udp, icmp). Gia tri nguoi dung truyen luon duoc ton trong (0 = tat).
+    Bo trong: chay voi --block -> tat (chi chan theo nguon); khong --block -> muc mac dinh,
+    chi co tac dung khi phong thu duoc bat tu dashboard."""
+    given = (args.block_syn_rate, args.block_udp_rate, args.block_icmp_rate)
+    fallback = (0, 0, 0) if args.block else (2000, 1000, 500)
+    return tuple(f if g is None else g for g, f in zip(given, fallback))
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--iface", default="eth0")
@@ -90,16 +98,17 @@ def main():
                     help="nguong goi/giay/nguon de dua nguon vao blocklist (XDP_DROP co TTL)")
     ap.add_argument("--block-ttl", type=float, default=5.0,
                     help="TTL (giay) cua muc blocklist -> tu het han, khong chan vinh vien")
-    ap.add_argument("--block-syn-rate", type=int, default=0,
-                    help="token-bucket SYN toan cuc: drop SYN vuot N/giay (0=tat). De cat SYN spoof")
-    ap.add_argument("--block-udp-rate", type=int, default=0,
-                    help="token-bucket UDP toan cuc: drop UDP vuot N/giay (0=tat). De cat UDP flood spoof")
-    ap.add_argument("--block-icmp-rate", type=int, default=0,
-                    help="token-bucket ICMP toan cuc: drop ICMP vuot N/giay (0=tat). De cat ICMP flood spoof")
+    ap.add_argument("--block-syn-rate", type=int, default=None,
+                    help="token-bucket SYN toan cuc: drop SYN vuot N/giay (0=tat; bo trong: tat voi --block, 2000 khi bat tu dashboard). De cat SYN spoof")
+    ap.add_argument("--block-udp-rate", type=int, default=None,
+                    help="token-bucket UDP toan cuc: drop UDP vuot N/giay (0=tat; bo trong: tat voi --block, 1000 khi bat tu dashboard). De cat UDP flood spoof")
+    ap.add_argument("--block-icmp-rate", type=int, default=None,
+                    help="token-bucket ICMP toan cuc: drop ICMP vuot N/giay (0=tat; bo trong: tat voi --block, 500 khi bat tu dashboard). De cat ICMP flood spoof")
     args = ap.parse_args()
 
     global VICTIM
     VICTIM = args.victim or None
+    syn_rate, udp_rate, icmp_rate = block_rates(args)
 
     if args.block and args.engine != "ebpf":
         sys.stderr.write("[X] --block chi dung voi --engine ebpf (scapy khong the drop goi).\n")
@@ -131,15 +140,15 @@ def main():
             print("[*] ML song song: model=%s | lop=%s" % (args.ml, ml["labels"]))
         if args.block:
             print("[*] CHAN (closed-loop IPS): block-pps=%d ttl=%.0fs syn-rate=%s udp-rate=%s icmp-rate=%s"
-                  % (args.block_pps, args.block_ttl, args.block_syn_rate or "tat",
-                     args.block_udp_rate or "tat", args.block_icmp_rate or "tat"))
+                  % (args.block_pps, args.block_ttl, syn_rate or "tat",
+                     udp_rate or "tat", icmp_rate or "tat"))
         print("%-8s %8s %8s %8s %8s %8s %10s %10s   %s" %
               ("time","pkts/s","syn/s","ack/s","udp/s","dns/s","H(src)","H(dport)","ALERT (luat) | ML" if ml else "ALERT"))
     csvf = open(args.csv, "w") if args.csv else None
     if csvf:
         csvf.write("time,pps,syn_s,ack_s,udp_s,dns_s,h_src,h_dport,n_src,alert" +
                    (",ml_verdict,ml_conf" if ml else "") +
-                   (",blocked_src,blocked_pps" if args.block else "") + ",ts_ms\n")
+                   ",blocked_src,blocked_pps,ts_ms\n")
 
     # ====== chon BACKEND dem goi ======
     # Hai backend cung tra ve (packets, syn, ack, udp, dns, src_counter, dport_counter) cho moi cua so,
@@ -187,11 +196,6 @@ def main():
     signal.signal(signal.SIGTERM, _cleanup)
     signal.signal(signal.SIGINT, _cleanup)
 
-    if args.block and ebpf:
-        ebpf.set_syn_rate(args.block_syn_rate)     # token-bucket SYN (0=tat)
-        ebpf.set_udp_rate(args.block_udp_rate)     # token-bucket UDP (0=tat) - xu UDP flood spoof
-        ebpf.set_icmp_rate(args.block_icmp_rate)   # token-bucket ICMP (0=tat) - xu ICMP flood spoof
-
     ew = {"mu_pps": 0.0, "mad_pps": 0.0, "mu_syn": 0.0, "mad_syn": 0.0}  # trang thai EWMA
     wcount = 0
     was_blocking = None
@@ -221,9 +225,6 @@ def main():
                 sys.stderr.write("[*] [IPS] Closed-loop Defense ACTIVATED (XDP_DROP Active)\n")
                 sys.stderr.flush()
                 if ebpf:
-                    syn_rate = args.block_syn_rate if args.block_syn_rate > 0 else 2000
-                    udp_rate = args.block_udp_rate if args.block_udp_rate > 0 else 1000
-                    icmp_rate = args.block_icmp_rate if args.block_icmp_rate > 0 else 500
                     ebpf.set_syn_rate(syn_rate)
                     ebpf.set_udp_rate(udp_rate)
                     ebpf.set_icmp_rate(icmp_rate)
@@ -337,8 +338,8 @@ def main():
                 time.strftime("%H:%M:%S"), pps, syn_s, ack_s, udp_s, dns_s, h_src, h_dport, n_src, alert.replace(","," "))
             if ml:
                 row += ",%s,%s" % (ml_verdict or "", ("%.3f" % ml_conf) if ml_conf is not None else "")
-            if is_blocking:
-                row += ",%d,%.0f" % (blocked_src, blocked_pps)
+            # luon ghi 2 cot nay (0 khi khong chan): phong thu co the bat/tat giua chung tu dashboard
+            row += ",%d,%.0f" % (blocked_src, blocked_pps)
             # ts_ms: epoch ms luc ra quyet dinh (sau luat + ML) -> do do tre phat hien chinh xac den ms
             row += ",%d" % int(time.time() * 1000)
             csvf.write(row + "\n")
