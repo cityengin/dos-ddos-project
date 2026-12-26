@@ -1,28 +1,41 @@
 % =====================================================================
 % Slide bao ve do an PBL3 - Mo phong va phat hien DoS/DDoS trong lab Docker
 % Bien dich: pdfLaTeX (mac dinh tren Overleaf). Khuyen nghi chay 2 lan.
-% Phong cach: nen trang, chu den, it chu (color theme "dove").
+% Phong cach: nen trang, chu den, noi dung canh tren, gach ngan duoi tieu de.
+% Hinh dat trong thu muc img/ (slide tu chua).
 % =====================================================================
-\documentclass[aspectratio=169,11pt]{beamer}
+\documentclass[aspectratio=169,11pt,t]{beamer}   % t = canh noi dung len tren
 
 \usepackage[utf8]{inputenc}
 \usepackage[T5]{fontenc}
 \usepackage{lmodern}
 \usepackage[vietnamese]{babel}
+\usepackage{graphicx}
+\graphicspath{{img/}}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta}
 
 \usetheme{default}
 \usecolortheme{dove}          % nen trang, chu den, bo mau
 \setbeamertemplate{navigation symbols}{}
 \setbeamertemplate{itemize items}[circle]
 \setbeamertemplate{itemize subitem}[triangle]
-\setbeamerfont{frametitle}{series=\bfseries}
 \setbeamerfont{title}{series=\bfseries}
 
-\usepackage{tikz}
-\usetikzlibrary{positioning, arrows.meta}
+% --- Tieu de moi frame: in dam + duong gach ngan ben duoi ----------------
+\setbeamerfont{frametitle}{series=\bfseries,size=\large}
+\setbeamertemplate{frametitle}{%
+  \vskip0.7em%
+  {\usebeamerfont{frametitle}\insertframetitle}\par%
+  \vskip0.25em%
+  {\color{black!45}\rule{\textwidth}{0.6pt}}\par%
+  \vskip0.4em%
+}
 
-% Giam khoang cach giua cac muc cho thoang
-\setlength{\itemsep}{0.6em}
+% Khoang cach giua cac muc cho thoang
+\setbeamertemplate{itemize/enumerate body begin}{\vskip0.3em}
+\newcommand{\slideimg}[2][0.84]{%
+  \centering\includegraphics[width=#1\textwidth,height=0.60\textheight,keepaspectratio]{#2}\par}
 
 % --------------------------- Trang bia ---------------------------------
 \title{Mô phỏng và phát hiện tấn công DoS/DDoS\\trong môi trường Docker cô lập}
@@ -35,12 +48,14 @@
 
 % 1 -------------------------------------------------------------------
 \begin{frame}[plain]
+  \vfill
   \titlepage
+  \vfill
 \end{frame}
 
 % 2 -------------------------------------------------------------------
 \begin{frame}{Nội dung}
-  \begin{itemize}
+  \begin{itemize}\itemsep0.7em
     \item Giới thiệu \& mục tiêu
     \item Mô hình lab Docker
     \item Phát hiện: luật ngưỡng \& học máy
@@ -52,7 +67,7 @@
 
 % 3 -------------------------------------------------------------------
 \begin{frame}{Đặt vấn đề}
-  \begin{itemize}
+  \begin{itemize}\itemsep0.8em
     \item DoS/DDoS: làm nghẽn dịch vụ bằng lưu lượng giả.
     \item Rất phổ biến, khó tách khỏi người dùng thật.
     \item Cần một môi trường \textbf{an toàn} để mô phỏng và phát hiện.
@@ -61,10 +76,10 @@
 
 % 4 -------------------------------------------------------------------
 \begin{frame}{Mục tiêu đề tài}
-  \begin{itemize}
+  \begin{itemize}\itemsep0.7em
     \item Dựng lab Docker cô lập: vừa tấn công, vừa phòng thủ.
     \item Trả lời ba câu hỏi:
-      \begin{itemize}
+      \begin{itemize}\itemsep0.3em
         \item Đặc trưng theo giây có đủ để phát hiện?
         \item Học máy lợi gì so với luật ngưỡng?
         \item XDP chặn gói có hiệu quả?
@@ -74,21 +89,30 @@
 
 % 5 -------------------------------------------------------------------
 \begin{frame}{DoS và DDoS}
-  \begin{itemize}
+  \begin{itemize}\itemsep0.8em
     \item \textbf{DoS}: tấn công từ một nguồn.
     \item \textbf{DDoS}: nhiều nguồn, hoặc một máy giả mạo hàng nghìn IP.
-    \item Phân biệt dựa vào: số nguồn + mức độ tập trung của lưu lượng.
+    \item Phân biệt dựa vào: số nguồn \,+\, mức độ tập trung của lưu lượng.
   \end{itemize}
 \end{frame}
 
 % 6 -------------------------------------------------------------------
 \begin{frame}{Các dạng tấn công mô phỏng}
-  \begin{itemize}
-    \item SYN flood \quad (tầng 4)
-    \item UDP flood, ICMP flood \quad (tầng 4/3)
-    \item HTTP flood \quad (tầng 7)
-    \item Phản xạ khuếch đại DNS
-  \end{itemize}
+  \begin{columns}[T]
+    \begin{column}{0.40\textwidth}
+      \begin{itemize}\itemsep0.6em
+        \item SYN flood \,(tầng 4)
+        \item UDP, ICMP flood \,(tầng 4/3)
+        \item HTTP flood \,(tầng 7)
+        \item Phản xạ khuếch đại DNS
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.60\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{syn_flood}\\[0.2em]
+      {\scriptsize Cơ chế SYN flood giả mạo nguồn}
+    \end{column}
+  \end{columns}
 \end{frame}
 
 % 7 -------------------------------------------------------------------
@@ -107,13 +131,13 @@
     \draw[->, dashed] (vic) -- node[right]{quan sát} (det);
   \end{tikzpicture}
 
-  \vspace{0.6em}
+  \vspace{0.8em}
   Mạng riêng \texttt{dos-lab} 172.30.0.0/24 -- mọi lưu lượng nằm trong lab.
 \end{frame}
 
 % 8 -------------------------------------------------------------------
 \begin{frame}{Phát hiện -- nguyên lý}
-  \begin{itemize}
+  \begin{itemize}\itemsep0.8em
     \item Cửa sổ thời gian 1 giây.
     \item Đếm: gói, SYN, ACK, số nguồn, số cổng đích.
     \item \textbf{Luật}: cảnh báo khi \,pps $\ge 40$\, hoặc \,SYN/s $\ge 25$.
@@ -122,7 +146,7 @@
 
 % 9 -------------------------------------------------------------------
 \begin{frame}{Phân loại DoS / DDoS}
-  \begin{itemize}
+  \begin{itemize}\itemsep0.8em
     \item Số nguồn \,+\, tỷ trọng của nguồn lớn nhất.
     \item Entropy địa chỉ nguồn: đo độ phân tán.
     \item Cờ ``SYN flood'' khi rất ít ACK trả về.
@@ -131,16 +155,18 @@
 
 % 10 ------------------------------------------------------------------
 \begin{frame}{Học máy}
-  \begin{itemize}
-    \item Random Forest trên cùng tập đặc trưng.
-    \item Bắt được cả tấn công \textbf{dưới ngưỡng}.
-    \item Chạy song song, bổ sung cho luật chứ không thay thế.
+  \begin{itemize}\itemsep0.4em
+    \item Random Forest trên cùng tập đặc trưng; bắt được cả tấn công \textbf{dưới ngưỡng}.
   \end{itemize}
+  \vspace{0.3em}
+  \slideimg[0.92]{confusion}
+  \vspace{0.1em}
+  {\centering\scriptsize Ma trận nhầm lẫn: luật ngưỡng so với Random Forest\par}
 \end{frame}
 
 % 11 ------------------------------------------------------------------
 \begin{frame}{Bộ đếm eBPF / XDP}
-  \begin{itemize}
+  \begin{itemize}\itemsep0.8em
     \item Đếm ngay tại đường vào, tới hàng triệu gói/giây.
     \item Scapy bỏ sót hơn 99\% ở tốc độ cao.
     \item Chỉ quan sát lưu lượng đi vào victim.
@@ -149,7 +175,7 @@
 
 % 12 ------------------------------------------------------------------
 \begin{frame}{Phòng thủ -- chặn vòng kín}
-  \begin{itemize}
+  \begin{itemize}\itemsep0.8em
     \item Chặn nguồn vượt ngưỡng, có thời hạn (TTL) tự hết.
     \item Token bucket hạn chế SYN cho tấn công giả mạo.
     \item Đếm trước, chặn sau -- không chặn vĩnh viễn.
@@ -158,26 +184,27 @@
 
 % 13 ------------------------------------------------------------------
 \begin{frame}{Kết quả thực nghiệm}
-  \begin{itemize}
-    \item Phát hiện 9 kịch bản tấn công trong vòng 1 giây.
-    \item Random Forest: F1 $\approx 0{,}996$ (luật $\approx 0{,}883$).
-    \item XDP chặn: SYN một nguồn $\sim 99{,}9\%$; HTTP 6 nguồn sụp còn $\sim 4{,}5$k gói/s.
-    \item Khách hợp lệ vẫn được phục vụ 100\% (trong lab).
+  \begin{itemize}\itemsep0.3em
+    \item Phát hiện 9 kịch bản trong 1 giây; Random Forest F1 $\approx 0{,}996$ (luật $\approx 0{,}883$).
   \end{itemize}
+  \vspace{0.2em}
+  \slideimg[0.86]{timeline}
+  \vspace{0.1em}
+  {\centering\scriptsize Lưu lượng theo thời gian và cửa sổ cảnh báo của luật\par}
 \end{frame}
 
 % 14 ------------------------------------------------------------------
 \begin{frame}{Dashboard giám sát}
-  \begin{itemize}
-    \item Theo dõi thời gian thực tại máy victim.
-    \item 6 đồ thị lưu lượng/gói/CPU/độ trễ + lịch sử tấn công.
-    \item Công tắc bật/tắt phòng thủ ngay trên giao diện.
+  \begin{itemize}\itemsep0.3em
+    \item Giám sát thời gian thực; công tắc bật/tắt phòng thủ ngay trên giao diện.
   \end{itemize}
+  \vspace{0.2em}
+  \slideimg[0.92]{dashboard}
 \end{frame}
 
 % 15 ------------------------------------------------------------------
 \begin{frame}{Hạn chế}
-  \begin{itemize}
+  \begin{itemize}\itemsep0.8em
     \item Chỉ chạy trong lab Docker: Wi-Fi/4G (NAT/CGNAT) chặn gói giả mạo IP nguồn.
     \item Không bắt được tấn công chậm (Slowloris) và nội dung đã mã hóa.
     \item Một máy giả mạo nhiều IP khó phân biệt với nhiều máy thật.
@@ -186,12 +213,13 @@
 
 % 16 ------------------------------------------------------------------
 \begin{frame}{Kết luận}
-  \begin{itemize}
+  \begin{itemize}\itemsep0.8em
     \item Luật ngưỡng + học máy + XDP phối hợp: phát hiện nhanh, chặn hiệu quả.
     \item Toàn bộ an toàn, có thể chạy lại trong lab cô lập.
   \end{itemize}
   \vfill
-  \centering\large Cảm ơn thầy/cô đã lắng nghe!
+  {\centering\large Cảm ơn thầy/cô đã lắng nghe!\par}
+  \vfill
 \end{frame}
 
 \end{document}
