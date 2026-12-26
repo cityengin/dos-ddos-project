@@ -84,7 +84,7 @@
 
   <!-- Technology Summary Line -->
   <text x="62" y="150" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="500" fill="#94a3b8">
-    Multi-Machine WiFi/LAN &#183; SYN Flood &#183; UDP Flood &#183; HTTP Flood &#183; eBPF &amp; ML
+    Docker Lab &#183; SYN Flood &#183; UDP Flood &#183; ICMP Flood &#183; HTTP Flood &#183; eBPF &amp; ML
   </text>
 
   <!-- 9 Real-time Features Telemetry HUD Card -->

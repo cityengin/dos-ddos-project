@@ -2,8 +2,8 @@
 """Thu MOT session dataset trong LAB DOCKER: dieu phoi bang 'docker exec', bat goi bang tcpdump
 trong container detector (chung netns victim), ghi timeline theo DONG HO HOST. Chi dung trong lab.
 
-Tai sao Docker (thay cho physical/SSH): spoof chay chac, nhieu nguon that san co (a1..a6),
-tai lap tot, khong vuong WiFi. Moi mocs thoi gian lay tu time.time() cua HOST, va tcpdump dung
+Tai sao Docker: spoof chay chac (Wi-Fi/CGNAT nha mang chan goi IP nguon gia mao),
+nhieu nguon that san co (a1..a6), tai lap tot. Moi mocs thoi gian lay tu time.time() cua HOST, va tcpdump dung
 dong ho KERNEL HOST (container chung kernel) -> cung MOT dong ho -> gan nhan theo thoi gian
 khong lech (rang buoc dong bo).
 
@@ -58,7 +58,7 @@ def c_udp(pps=None, spoof=False):
 
 def c_http(threads, dur, pps=0):
     # HTTP paced cho DATASET: http_flood.py --pps gioi han REQUEST/giay -> pps goi ve dai THUC TE
-    # (tranh chuc nghin pps phi thuc te cua bridge Docker; khop mien voi demo 2 may WiFi that).
+    # (tranh chuc nghin pps phi thuc te cua bridge Docker; giu pps o dai THUC TE).
     # Che do line-rate 'ab' danh cho DEMO (run_demo.sh / run_scenarios --intensity max), KHONG dung o day.
     a = ["python3", "/app/http_flood.py", VICTIM, "-p", "80", "-t", str(threads), "-d", str(dur)]
     if pps:
@@ -107,9 +107,9 @@ def build_phases(dur):
         dict(name="I2", label="DDoS", jobs=jobs(a1, c_icmp(2000, spoof=True)), note="ICMP spoof"),
         # --- DDoS nguon that nhieu container (khop demo + da dang pps) ---
         dict(name="D2s", label="DDoS", jobs=jobs(a12, c_syn(pps=150)),
-             note="DUNG 2 nguon that, KHONG spoof (khop 2 may demo)"),
+             note="DUNG 2 nguon that, KHONG spoof (2 container nguon)"),
         dict(name="D2h", label="DDoS", jobs=jobs(a12, c_http(15, dur, pps=150)),
-             note="2 nguon that L7 paced ~150 req/s/nguon (~1.5-2k pps tong, khop dai demo 2 may WiFi)"),
+             note="2 nguon that L7 paced ~150 req/s/nguon (~1.5-2k pps tong, dai pps thuc te)"),
         dict(name="D3s", label="DDoS", jobs=jobs(a123, c_syn(pps=120)), note="3 nguon mid (da dang n_src)"),
         dict(name="D5h", label="DDoS", jobs=jobs(a15, c_http(20, dur, pps=120)),
              note="5 nguon paced ~120 req/s/nguon (~3-4k pps tong, muc 'cao' thuc te, tuong phan B2)"),

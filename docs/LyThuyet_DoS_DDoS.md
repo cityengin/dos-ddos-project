@@ -5,7 +5,7 @@
 > Bản Word tham khảo: [`TaiLieu_LyThuyet_DoS_DDoS.docx`](TaiLieu_LyThuyet_DoS_DDoS.docx).
 
 > ⚠️ **Tuyên bố trách nhiệm – Chỉ dùng cho mục đích giáo dục & nghiên cứu phòng thủ:**  
-> Toàn bộ các công cụ tấn công và thử nghiệm trong đề tài được thiết kế để **chỉ chạy trong môi trường lab cô lập** (lab ảo hóa Docker trên dải mạng riêng `172.30.0.0/24` hoặc mạng WiFi/LAN thử nghiệm nội bộ). Tuyệt đối không sử dụng bất kỳ công cụ nào để nhắm vào máy chủ, thiết bị hoặc hạ tầng mạng thực tế mà không có sự cho phép bằng văn bản.
+> Toàn bộ các công cụ tấn công và thử nghiệm trong đề tài được thiết kế để **chỉ chạy trong môi trường lab cô lập** (lab ảo hóa Docker trên dải mạng riêng `172.30.0.0/24`). Tuyệt đối không sử dụng bất kỳ công cụ nào để nhắm vào máy chủ, thiết bị hoặc hạ tầng mạng thực tế mà không có sự cho phép bằng văn bản.
 
 ---
 
@@ -19,8 +19,7 @@
    - [3.3. HTTP Flood – Tầng ứng dụng (L7)](#33-http-flood--tầng-ứng-dụng-l7)
    - [3.4. Bảng so sánh 3 kỹ thuật tấn công](#34-bảng-so-sánh-3-kỹ-thuật-tấn-công)
 4. [Kiến trúc hệ thống thử nghiệm](#4-kiến-trúc-hệ-thống-thử-nghiệm)
-   - [4.1. Kiến trúc Multi-Machine (Máy thật qua WiFi / LAN)](#41-kiến-trúc-multi-machine-máy-thật-qua-wifi--lan)
-   - [4.2. Kiến trúc ảo hóa Docker (Lab cô lập)](#42-kiến-trúc-ảo-hóa-docker-lab-cô-lập)
+   - [4.1. Kiến trúc ảo hóa Docker (Lab cô lập)](#41-kiến-trúc-ảo-hóa-docker-lab-cô-lập)
 5. [Nguyên lý phát hiện & 10 đặc trưng thời gian thực](#5-nguyên-lý-phát-hiện--10-đặc-trưng-thời-gian-thực)
    - [5.1. Mô hình phân tích cửa sổ trượt (Sliding Window)](#51-mô-hình-phân-tích-cửa-sổ-trượt-sliding-window)
    - [5.2. Hệ thống 10 đặc trưng thời gian thực](#52-hệ-thống-10-đặc-trưng-thời-gian-thực)
@@ -50,7 +49,7 @@
 3. **Phòng thủ & Giảm thiểu trong nhân (Kernel-level Mitigation):** Tận dụng công nghệ **eBPF/XDP** để đếm gói ở tốc độ dây (line-rate) và kích hoạt cơ chế tự động chặn lọc gói tin độc hại (`XDP_DROP`) với bộ đếm TTL linh hoạt.
 4. **Giám sát trực quan (Victim Defense Console):** Cung cấp giao diện web hiện đại dành riêng cho máy nạn nhân (Victim), hiển thị trực quan 9 đồ thị tham số động, bảng xếp hạng IP tấn công kèm cảnh báo giả mạo, nhật ký sự kiện an ninh và trạng thái khả dụng của dịch vụ.
 
-Hệ thống được thiết kế để triển khai linh hoạt trên **cả hai môi trường**: môi trường **máy vật lý thật (Multi-Machine qua WiFi/LAN)** và môi trường **ảo hóa (Docker Compose)**.
+Hệ thống được triển khai trong môi trường **ảo hóa Docker Compose** (lab cô lập), nơi có toàn quyền tạo gói thô với IP nguồn tùy ý để mô phỏng đầy đủ các kịch bản (kể cả giả mạo IP và phản xạ DNS) — xem [§11](#11-giới-hạn-kỹ-thuật--hướng-phát-triển) về lý do không dùng mạng Wi-Fi/LAN thật.
 
 ---
 
@@ -162,31 +161,9 @@ Sử dụng công cụ Apache Benchmark (`ab -k`) thiết lập các kết nối
 
 ## 4. Kiến trúc hệ thống thử nghiệm
 
-Dự án hỗ trợ 2 mô hình triển khai thực nghiệm độc lập:
+Toàn bộ bài lab chạy trong môi trường ảo hóa Docker cô lập:
 
-### 4.1. Kiến trúc Multi-Machine (Máy thật qua WiFi / LAN)
-
-Mô hình này kiểm chứng tính thực tế của giải pháp trên các thiết bị phần cứng thật khi kết nối chung một mạng không dây (WiFi) hoặc switch có dây:
-
-```
-                    Mạng WiFi / LAN Thử Nghiệm (DHCP, ví dụ 192.168.1.0/24)
-          ┌───────────────────────────────────┬───────────────────────────────────┐
-          │                                   │                                   │
-┌─────────▼─────────────────────────┐  ┌──────▼────────────────────────┐   ┌──────▼────────────────────────┐
-│      LAPTOP NẠN NHÂN (VICTIM)     │  │       MÁY TẤN CÔNG 1          │   │       MÁY TẤN CÔNG 2          │
-│                                   │  │        (ATTACKER 1)           │   │        (ATTACKER 2)           │
-│ • IP: 192.168.1.50 (wlan0)        │  │ • IP: 192.168.1.61            │   │ • IP: 192.168.1.62            │
-│ • Nginx Web Server (Port 80)      │  │ • hping3 (SYN, UDP, ICMP)     │   │ • hping3 (SYN, UDP, ICMP)     │
-│ • Bộ phát hiện: detector.py       │  │ • ab (HTTP Flood L7)          │   │ • ab (HTTP Flood L7)          │
-│ • Victim Defense Console (Port 3000)│ │ • Phối hợp qua SSH / tay      │   │ • Phối hợp qua SSH / tay      │
-└───────────────────────────────────┘  └───────────────────────────────┘   └───────────────────────────────┘
-```
-
-- **Victim Laptop:** Đóng vai trò máy chủ cung cấp dịch vụ web tĩnh Nginx tại cổng 80. Chạy tiến trình phát hiện `detector.py` lắng nghe trên card mạng WiFi (`--iface wlan0`) và cung cấp giao diện phòng thủ trực quan tại cổng 3000.
-- **Attacker 1 & 2 Laptops:** Chạy độc lập hoặc phối hợp thông qua script điều khiển từ xa qua SSH [`run_ddos_remote.sh`](../run_ddos_remote.sh). Với 2 máy tấn công vật lý, kịch bản HTTP flood tạo ra một cuộc tấn công DDoS L7 phân tán thực sự từ 2 địa chỉ IP khác nhau (`n_src = 2`) mà không cần giả lập.
-- Hướng dẫn cấu hình chi tiết: xem [`docs/MULTI_MACHINE.md`](../docs/MULTI_MACHINE.md).
-
-### 4.2. Kiến trúc ảo hóa Docker (Lab cô lập)
+### 4.1. Kiến trúc ảo hóa Docker (Lab cô lập)
 
 Dành cho việc kiểm thử tự động, chạy các kịch bản chuẩn (A..E) và đảm bảo khả năng tái lập kết quả:
 
@@ -213,7 +190,7 @@ Dành cho việc kiểm thử tự động, chạy các kịch bản chuẩn (A.
 Detector thu thập lưu lượng và cập nhật trạng thái theo chu kỳ đều đặn **1 giây** (`--interval 1.0`). Toàn bộ gói tin đến trong 1 giây được tổng hợp, tính toán đặc trưng thống kê, so sánh ngưỡng và đưa ra phán quyết.
 
 Hệ thống hỗ trợ 2 backend thu thập:
-1. **Scapy Backend (Userspace):** Đơn giản, chạy trực tiếp trên socket mạng người dùng. Phù hợp cho mạng WiFi và tốc độ gói tin vừa phải (< 5,000 pps).
+1. **Scapy Backend (Userspace):** Đơn giản, chạy trực tiếp trên socket mạng người dùng. Phù hợp cho lưu lượng tốc độ vừa phải (< 5,000 pps).
 2. **eBPF/XDP Backend (In-Kernel):** Gắn chương trình đếm trực tiếp vào tầng driver mạng của nhân Linux. Đếm chính xác ở tốc độ dây (line-rate > 100,000 pps) mà không gây rớt gói tin.
 
 ### 5.2. Hệ thống 10 đặc trưng thời gian thực
@@ -258,7 +235,7 @@ Trong đó $p_i = \frac{c_i}{N}$ là tỷ lệ gói tin thuộc về đối tư�
 Quy trình phân loại thực hiện theo các bước tuần tự:
 1. **Kiểm tra ngưỡng kích hoạt (Trigger):** Cảnh báo được kích hoạt khi `pps ≥ --pps` HOẶC `syn_s ≥ --syn`.
 2. **Xác định phạm vi nguồn (số nguồn + độ áp đảo — bền với nhiễu nền trên mạng chia sẻ):**
-   - **DDoS** khi $n\_src \ge$ `--ddos-min-src` (mặc định 10 — rất nhiều nguồn: spoof hoặc nhiều máy) **hoặc** ($n\_src \ge 2$ **và** tỷ lệ gói của nguồn lớn nhất `top_share` $<$ `--ddos-dom-share`, mặc định 0.8 — không nguồn nào áp đảo).
+   - **DDoS** khi $n\_src \ge$ `--ddos-min-src` (mặc định 10 — rất nhiều nguồn: spoof hoặc botnet nhiều nốt) **hoặc** ($n\_src \ge 2$ **và** tỷ lệ gói của nguồn lớn nhất `top_share` $<$ `--ddos-dom-share`, mặc định 0.8 — không nguồn nào áp đảo).
    - **DoS** còn lại (một nguồn áp đảo, `top_share` $\approx 1.0$, $H(src) \approx 0$) — kể cả khi vài gói nền đẩy $n\_src$ vượt 1.
 
 ### 5.5. Cơ chế phân biệt vector tấn công (SYN vs UDP vs HTTP)
@@ -297,7 +274,7 @@ Bảng tổng hợp dữ liệu thực nghiệm (trung vị trong thời gian t�
 |---|---|---|---|---|---|---|---|---|---|
 | **A** | DoS 1 nguồn (SYN flood, IP thật) | ~350 | ~175 | 0 | 0 | **1** | **0.00** | **DoS `[SYN flood]`** (ML: DoS) | < 1 giây |
 | **B** | DDoS SYN flood (Giả mạo IP spoofing) | ~2500 | ~2500 | 0 | 0 | **~2500** | **~11.3** | **DDoS `[SYN flood]`** (ML: DDoS) | < 1 giây |
-| **C** | DDoS HTTP flood (6 nguồn máy thật) | ~1400 | ~0 | ~1400 | 0 | **6** | **2.58** | **DDoS** (ML: DDoS) | < 1 giây |
+| **C** | DDoS HTTP flood (6 container nguồn) | ~1400 | ~0 | ~1400 | 0 | **6** | **2.58** | **DDoS** (ML: DDoS) | < 1 giây |
 | **D** | SYN spoof tốc độ thấp (2 × 12 pps, sát ngưỡng) | ~28 | ~28 | 0 | 0 | ~28 | ~4.8 | Luật bắt 8/9 cửa sổ vì `syn_s` 28 ≥ 25 (có lần chạy bỏ sót); ML: DDoS 9/9 | ~1 giây |
 | **E** | 1 nguồn HTTP tải cao (nhãn BENIGN) | ~2200 | ~0 | ~2200 | 0 | 1 | 0.00 | Luật báo nhầm DoS; **ML cũng kết luận DoS** (8/9) | N/A |
 
@@ -461,9 +438,10 @@ Khi thử nghiệm đẩy cường độ tấn công lên mức tối đa (Line-
 ## 11. Giới hạn kỹ thuật & Hướng phát triển
 
 ### Giới hạn kỹ thuật:
-1. **Giả mạo địa chỉ IP (IP Spoofing):** Từ góc nhìn của victim, một máy tấn công đơn lẻ sinh IP giả mạo ngẫu nhiên tạo ra phân bố lưu lượng hoàn toàn giống với một mạng botnet gồm hàng ngàn máy tính thật.
-2. **Tấn công tốc độ chậm (Low-and-Slow):** Các cuộc tấn công như Slowloris duy trì kết nối HTTP mở bằng cách gửi từng byte cách nhau khoảng thời gian dài có lưu lượng pps rất nhỏ, dễ dàng vượt qua các ngưỡng thể tích nếu không kết hợp phân tích thời gian giữ kết nối.
-3. **Phạm vi bảo vệ Host-based:** Bộ lọc XDP bảo vệ tài nguyên CPU và bộ nhớ của máy chủ, nhưng nếu cuộc tấn công làm nghẽn hoàn toàn đường truyền băng thông vật lý của nhà cung cấp mạng (ISP uplink saturation), việc phòng thủ bắt buộc phải thực hiện ở các tầng mạng phía trên (BGP Flowspec, Cloud Scrubbing Center).
+1. **Chỉ chạy trong lab Docker (không demo trên 3 máy thật qua Wi-Fi):** Các kịch bản cốt lõi (SYN/UDP/ICMP flood) dựa trên **giả mạo IP nguồn** (`hping3 --rand-source`) để mô phỏng botnet hàng nghìn nguồn, nhưng Wi-Fi gia đình, Wi-Fi trường học và hotspot 4G/5G đều đi qua **NAT/CGNAT của nhà mạng** và lọc bỏ gói có IP nguồn giả mạo ngay tại access point/gateway — nên đòn flood giả mạo IP không thể phát ra trên các mạng này. Lab Docker cho toàn quyền tạo gói thô với IP nguồn tùy ý, giữ nguyên đầy đủ các kịch bản (đặc biệt là spoofing và phản xạ DNS).
+2. **Giả mạo địa chỉ IP (IP Spoofing):** Từ góc nhìn của victim, một máy tấn công đơn lẻ sinh IP giả mạo ngẫu nhiên tạo ra phân bố lưu lượng hoàn toàn giống với một mạng botnet gồm hàng ngàn máy tính thật.
+3. **Tấn công tốc độ chậm (Low-and-Slow):** Các cuộc tấn công như Slowloris duy trì kết nối HTTP mở bằng cách gửi từng byte cách nhau khoảng thời gian dài có lưu lượng pps rất nhỏ, dễ dàng vượt qua các ngưỡng thể tích nếu không kết hợp phân tích thời gian giữ kết nối.
+4. **Phạm vi bảo vệ Host-based:** Bộ lọc XDP bảo vệ tài nguyên CPU và bộ nhớ của máy chủ, nhưng nếu cuộc tấn công làm nghẽn hoàn toàn đường truyền băng thông vật lý của nhà cung cấp mạng (ISP uplink saturation), việc phòng thủ bắt buộc phải thực hiện ở các tầng mạng phía trên (BGP Flowspec, Cloud Scrubbing Center).
 
 ### Hướng phát triển tiếp theo:
 - Ứng dụng giải thuật **CUSUM (Cumulative Sum)** đa cửa sổ để phát hiện sớm các biến động nhỏ trong lưu lượng.

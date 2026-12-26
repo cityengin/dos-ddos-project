@@ -74,10 +74,10 @@ def main():
     ap.add_argument("--pps", type=int, default=200, help="nguong packet/s")
     ap.add_argument("--syn", type=int, default=100, help="nguong SYN/s")
     ap.add_argument("--ddos-min-src", type=int, default=10,
-                    help="n_src >= nguong nay => DDoS ngay (rat nhieu nguon: spoof hoac nhieu may that)")
+                    help="n_src >= nguong nay => DDoS ngay (rat nhieu nguon: spoof hoac botnet nhieu not)")
     ap.add_argument("--ddos-dom-share", type=float, default=0.8,
                     help="khi 2..min-src nguon: neu nguon lon nhat chiem < nguong nay => DDoS; "
-                         "nguoc lai 1 nguon ap dao (+ nhieu nen mang that) => DoS")
+                         "nguoc lai 1 nguon ap dao (+ vai goi nen) => DoS")
     ap.add_argument("--victim", default="172.30.0.10",
                     help="chi dem goi inbound toi victim (src!=victim). De rong '' = dem tat ca")
     ap.add_argument("--adaptive", action="store_true",
@@ -269,14 +269,14 @@ def main():
         udp_flood = False
         dns_amp = False
         # ty le goi cua nguon lon nhat (do "ap dao"): ~1.0 = 1 nguon chiem gan het.
-        # Tren mang that chia se, moi cua so lot vai goi nen tu may khac -> n_src phong len,
-        # nhung top_share van ~1.0 => van la 1 nguon that su. Dung de tach "DoS + nhieu nen"
-        # khoi DDoS that (spoof: rat nhieu nguon; nhieu may: khong nguon nao ap dao).
+        # Khi co luu luong nen (goi le tu nguon khac toi victim), moi cua so lot vai goi nen
+        # -> n_src phong len, nhung top_share van ~1.0 => van la 1 nguon that su. Dung de tach
+        # "DoS + goi nen" khoi DDoS that (spoof: rat nhieu nguon; botnet: khong nguon nao ap dao).
         total_src = sum(snap_src.values()) or 1
         top_share = (max(snap_src.values()) / total_src) if snap_src else 1.0
         if triggered:
             # co flood -> phan loai: rat nhieu nguon => DDoS ngay; vai nguon va khong ai
-            # ap dao => DDoS; con lai (1 nguon ap dao + nhieu nen) => DoS.
+            # ap dao => DDoS; con lai (1 nguon ap dao + vai goi nen) => DoS.
             if n_src >= args.ddos_min_src or (n_src >= 2 and top_share < args.ddos_dom_share):
                 verdict = "DDoS"
             else:

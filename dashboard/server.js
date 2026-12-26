@@ -1,5 +1,4 @@
-// Bare-metal Realtime Victim Defense Console backend.
-// Designed for single-machine or multi-machine (WiFi/LAN) deployments.
+// Realtime Victim Defense Console backend (Docker lab).
 "use strict";
 
 const express = require("express");
@@ -10,7 +9,7 @@ const readline = require("readline");
 const { spawn } = require("child_process");
 const { WebSocketServer } = require("ws");
 
-// Parse CLI args (e.g. node server.js --iface wlan0 --victim 192.168.1.50 --port 3000)
+// Parse CLI args (e.g. node server.js --victim 172.30.0.10 --port 3000)
 const args = process.argv.slice(2);
 function getArg(flag, fallback) {
   const idx = args.indexOf(flag);

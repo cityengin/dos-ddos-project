@@ -58,7 +58,7 @@ python analysis/detect_latency.py detection      # do tre phat hien theo ms cho 
 **Điểm kiểm tra mấu chốt:**
 - Kịch bản A là **DoS** (`n_src = 1`); kịch bản B và C là **DDoS`.
 - Các đòn SYN flood có `ack ≈ 0`; đòn HTTP flood có `ack >> syn`.
-- Kịch bản B sử dụng 6 container attacker giả mạo IP nguồn ngẫu nhiên, tạo ra **hàng nghìn IP phân biệt trong một cửa sổ** (`H(src) ≈ 11` bits); kịch bản C sử dụng 6 máy thật của Docker nên `n_src = 6`.
+- Kịch bản B sử dụng 6 container attacker giả mạo IP nguồn ngẫu nhiên, tạo ra **hàng nghìn IP phân biệt trong một cửa sổ** (`H(src) ≈ 11` bits); kịch bản C sử dụng 6 container attacker thật nên `n_src = 6`.
 
 ---
 
