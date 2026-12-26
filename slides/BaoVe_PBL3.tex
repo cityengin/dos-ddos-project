@@ -1,0 +1,197 @@
+% =====================================================================
+% Slide bao ve do an PBL3 - Mo phong va phat hien DoS/DDoS trong lab Docker
+% Bien dich: pdfLaTeX (mac dinh tren Overleaf). Khuyen nghi chay 2 lan.
+% Phong cach: nen trang, chu den, it chu (color theme "dove").
+% =====================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage{lmodern}
+\usepackage[vietnamese]{babel}
+
+\usetheme{default}
+\usecolortheme{dove}          % nen trang, chu den, bo mau
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{itemize subitem}[triangle]
+\setbeamerfont{frametitle}{series=\bfseries}
+\setbeamerfont{title}{series=\bfseries}
+
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta}
+
+% Giam khoang cach giua cac muc cho thoang
+\setlength{\itemsep}{0.6em}
+
+% --------------------------- Trang bia ---------------------------------
+\title{Mô phỏng và phát hiện tấn công DoS/DDoS\\trong môi trường Docker cô lập}
+\subtitle{Đồ án PBL3 -- Lập trình mạng}
+\author{Đặng Công Thắng \and Đặng Huỳnh Tấn Phát \and Nguyễn Việt Hoàng}
+\institute{Trường Đại học Bách khoa -- Đại học Đà Nẵng}
+\date{Tháng 12, 2026}
+
+\begin{document}
+
+% 1 -------------------------------------------------------------------
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% 2 -------------------------------------------------------------------
+\begin{frame}{Nội dung}
+  \begin{itemize}
+    \item Giới thiệu \& mục tiêu
+    \item Mô hình lab Docker
+    \item Phát hiện: luật ngưỡng \& học máy
+    \item Phòng thủ bằng eBPF/XDP
+    \item Kết quả thực nghiệm
+    \item Hạn chế \& kết luận
+  \end{itemize}
+\end{frame}
+
+% 3 -------------------------------------------------------------------
+\begin{frame}{Đặt vấn đề}
+  \begin{itemize}
+    \item DoS/DDoS: làm nghẽn dịch vụ bằng lưu lượng giả.
+    \item Rất phổ biến, khó tách khỏi người dùng thật.
+    \item Cần một môi trường \textbf{an toàn} để mô phỏng và phát hiện.
+  \end{itemize}
+\end{frame}
+
+% 4 -------------------------------------------------------------------
+\begin{frame}{Mục tiêu đề tài}
+  \begin{itemize}
+    \item Dựng lab Docker cô lập: vừa tấn công, vừa phòng thủ.
+    \item Trả lời ba câu hỏi:
+      \begin{itemize}
+        \item Đặc trưng theo giây có đủ để phát hiện?
+        \item Học máy lợi gì so với luật ngưỡng?
+        \item XDP chặn gói có hiệu quả?
+      \end{itemize}
+  \end{itemize}
+\end{frame}
+
+% 5 -------------------------------------------------------------------
+\begin{frame}{DoS và DDoS}
+  \begin{itemize}
+    \item \textbf{DoS}: tấn công từ một nguồn.
+    \item \textbf{DDoS}: nhiều nguồn, hoặc một máy giả mạo hàng nghìn IP.
+    \item Phân biệt dựa vào: số nguồn + mức độ tập trung của lưu lượng.
+  \end{itemize}
+\end{frame}
+
+% 6 -------------------------------------------------------------------
+\begin{frame}{Các dạng tấn công mô phỏng}
+  \begin{itemize}
+    \item SYN flood \quad (tầng 4)
+    \item UDP flood, ICMP flood \quad (tầng 4/3)
+    \item HTTP flood \quad (tầng 7)
+    \item Phản xạ khuếch đại DNS
+  \end{itemize}
+\end{frame}
+
+% 7 -------------------------------------------------------------------
+\begin{frame}{Kiến trúc lab Docker}
+  \centering
+  \begin{tikzpicture}[
+      >=Stealth,
+      every node/.style={font=\footnotesize},
+      box/.style={draw, rounded corners, align=center, minimum height=1cm, minimum width=2.4cm}]
+    \node[box] (atk) {attacker1..6\\172.30.0.21-26};
+    \node[box, right=3cm of atk] (vic) {victim (nginx)\\172.30.0.10};
+    \node[box, above=1cm of vic] (det) {detector\\(chung netns)};
+    \node[box, below=1cm of atk] (dns) {DNS reflector\\172.30.0.30};
+    \draw[->, thick] (atk) -- node[above]{flood} (vic);
+    \draw[->] (dns) -- (vic);
+    \draw[->, dashed] (vic) -- node[right]{quan sát} (det);
+  \end{tikzpicture}
+
+  \vspace{0.6em}
+  Mạng riêng \texttt{dos-lab} 172.30.0.0/24 -- mọi lưu lượng nằm trong lab.
+\end{frame}
+
+% 8 -------------------------------------------------------------------
+\begin{frame}{Phát hiện -- nguyên lý}
+  \begin{itemize}
+    \item Cửa sổ thời gian 1 giây.
+    \item Đếm: gói, SYN, ACK, số nguồn, số cổng đích.
+    \item \textbf{Luật}: cảnh báo khi \,pps $\ge 40$\, hoặc \,SYN/s $\ge 25$.
+  \end{itemize}
+\end{frame}
+
+% 9 -------------------------------------------------------------------
+\begin{frame}{Phân loại DoS / DDoS}
+  \begin{itemize}
+    \item Số nguồn \,+\, tỷ trọng của nguồn lớn nhất.
+    \item Entropy địa chỉ nguồn: đo độ phân tán.
+    \item Cờ ``SYN flood'' khi rất ít ACK trả về.
+  \end{itemize}
+\end{frame}
+
+% 10 ------------------------------------------------------------------
+\begin{frame}{Học máy}
+  \begin{itemize}
+    \item Random Forest trên cùng tập đặc trưng.
+    \item Bắt được cả tấn công \textbf{dưới ngưỡng}.
+    \item Chạy song song, bổ sung cho luật chứ không thay thế.
+  \end{itemize}
+\end{frame}
+
+% 11 ------------------------------------------------------------------
+\begin{frame}{Bộ đếm eBPF / XDP}
+  \begin{itemize}
+    \item Đếm ngay tại đường vào, tới hàng triệu gói/giây.
+    \item Scapy bỏ sót hơn 99\% ở tốc độ cao.
+    \item Chỉ quan sát lưu lượng đi vào victim.
+  \end{itemize}
+\end{frame}
+
+% 12 ------------------------------------------------------------------
+\begin{frame}{Phòng thủ -- chặn vòng kín}
+  \begin{itemize}
+    \item Chặn nguồn vượt ngưỡng, có thời hạn (TTL) tự hết.
+    \item Token bucket hạn chế SYN cho tấn công giả mạo.
+    \item Đếm trước, chặn sau -- không chặn vĩnh viễn.
+  \end{itemize}
+\end{frame}
+
+% 13 ------------------------------------------------------------------
+\begin{frame}{Kết quả thực nghiệm}
+  \begin{itemize}
+    \item Phát hiện 9 kịch bản tấn công trong vòng 1 giây.
+    \item Random Forest: F1 $\approx 0{,}996$ (luật $\approx 0{,}883$).
+    \item XDP chặn: SYN một nguồn $\sim 99{,}9\%$; HTTP 6 nguồn sụp còn $\sim 4{,}5$k gói/s.
+    \item Khách hợp lệ vẫn được phục vụ 100\% (trong lab).
+  \end{itemize}
+\end{frame}
+
+% 14 ------------------------------------------------------------------
+\begin{frame}{Dashboard giám sát}
+  \begin{itemize}
+    \item Theo dõi thời gian thực tại máy victim.
+    \item 6 đồ thị lưu lượng/gói/CPU/độ trễ + lịch sử tấn công.
+    \item Công tắc bật/tắt phòng thủ ngay trên giao diện.
+  \end{itemize}
+\end{frame}
+
+% 15 ------------------------------------------------------------------
+\begin{frame}{Hạn chế}
+  \begin{itemize}
+    \item Chỉ chạy trong lab Docker: Wi-Fi/4G (NAT/CGNAT) chặn gói giả mạo IP nguồn.
+    \item Không bắt được tấn công chậm (Slowloris) và nội dung đã mã hóa.
+    \item Một máy giả mạo nhiều IP khó phân biệt với nhiều máy thật.
+  \end{itemize}
+\end{frame}
+
+% 16 ------------------------------------------------------------------
+\begin{frame}{Kết luận}
+  \begin{itemize}
+    \item Luật ngưỡng + học máy + XDP phối hợp: phát hiện nhanh, chặn hiệu quả.
+    \item Toàn bộ an toàn, có thể chạy lại trong lab cô lập.
+  \end{itemize}
+  \vfill
+  \centering\large Cảm ơn thầy/cô đã lắng nghe!
+\end{frame}
+
+\end{document}
