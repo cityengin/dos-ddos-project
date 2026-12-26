@@ -4,19 +4,17 @@
 
 # Phòng thí nghiệm Mô phỏng, Phát hiện Thời gian thực & Phòng thủ DoS/DDoS
 
-Một hệ thống nghiên cứu và thực nghiệm toàn diện với hai chế độ triển khai (máy thật và Docker ảo hóa), tích hợp quy trình **mô phỏng tấn công**, **trích xuất 10 đặc trưng lưu lượng thời gian thực**, **phân loại song song bằng Luật ngưỡng và Học máy (Machine Learning)**, cùng cơ chế **giảm thiểu thiệt hại trực tiếp trong nhân hệ điều hành (In-Kernel Mitigation via eBPF/XDP)**. Đề tài đồ án cơ sở ngành PBL3 — Trường Đại học Bách khoa, Đại học Đà Nẵng (DUT).
+Một hệ thống nghiên cứu và thực nghiệm toàn diện triển khai trong **lab Docker ảo hóa cô lập**, tích hợp quy trình **mô phỏng tấn công**, **trích xuất 10 đặc trưng lưu lượng thời gian thực**, **phân loại song song bằng Luật ngưỡng và Học máy (Machine Learning)**, cùng cơ chế **giảm thiểu thiệt hại trực tiếp trong nhân hệ điều hành (In-Kernel Mitigation via eBPF/XDP)**. Đề tài đồ án cơ sở ngành PBL3 — Trường Đại học Bách khoa, Đại học Đà Nẵng (DUT).
 
 Hệ thống quan sát lưu lượng mạng đến (inbound) theo các cửa sổ trượt độc lập 1 giây, tính toán liên tục 10 chỉ số thời gian thực bao gồm **Entropy Shannon của IP nguồn & cổng đích**, **số lượng IP nguồn phân biệt**, và **các tỷ lệ tương quan giao thức**. Hệ thống phân định chính xác giữa lưu lượng người dùng hợp lệ với tấn công từ một nguồn (**DoS**) và tấn công phân tán (**DDoS**), đồng thời nhận diện chính xác các vector tấn công qua **TCP SYN flood (L4)**, **UDP flood (L3/L4)**, **ICMP echo flood (L3)** và **HTTP flood (L7)**.
 
-Hệ thống hỗ trợ sẵn hai môi trường triển khai:
-1. **Môi trường mạng máy thật (Physical Multi-Machine Topology)**: Gồm 3 máy tính xách tay vật lý (1 Nạn nhân + 2 Kẻ tấn công) giao tiếp qua mạng WiFi/LAN nội bộ.
-2. **Môi trường ảo hóa Docker Lab**: Mạng cầu nội bộ cô lập (`172.30.0.0/24`) với 1 máy nạn nhân, 6 nốt tấn công botnet và 1 mô-đun phát hiện.
+Toàn bộ hệ thống chạy trong **môi trường ảo hóa Docker Lab** — mạng cầu nội bộ cô lập (`172.30.0.0/24`) gồm 1 máy nạn nhân, 6 nốt tấn công botnet và 1 mô-đun phát hiện. Lab Docker cho phép tạo gói thô với IP nguồn tùy ý (giả mạo IP / botnet) mà không bị hạ tầng mạng bên ngoài can thiệp — điều không thực hiện được trên mạng Wi-Fi/4G thật (xem [Hạn chế](#hạn-chế--hướng-phát-triển)).
 
 ---
 
 ## ⚠️ Khuyến cáo An toàn — Chỉ dành cho Nghiên cứu & Học tập
 
-Dự án này được phát triển **hoàn toàn phục vụ mục đích giáo dục, học tập và nghiên cứu an toàn thông tin phòng thủ**. Toàn bộ các kịch bản tấn công chỉ được phép chạy nhắm vào chính máy nạn nhân được ủy quyền trong phòng thí nghiệm (trên dải mạng riêng Docker `172.30.0.0/24` hoặc trong mạng WiFi/LAN thử nghiệm cô lập).
+Dự án này được phát triển **hoàn toàn phục vụ mục đích giáo dục, học tập và nghiên cứu an toàn thông tin phòng thủ**. Toàn bộ các kịch bản tấn công chỉ được phép chạy nhắm vào chính máy nạn nhân được ủy quyền trong phòng thí nghiệm (trên dải mạng riêng Docker `172.30.0.0/24` của lab cô lập).
 
 - **TUYỆT ĐỐI KHÔNG** tấn công vào bất kỳ máy chủ, thiết bị mạng, trang web hoặc cơ sở hạ tầng nào mà không có sự cho phép bằng văn bản từ chủ sở hữu.
 - Mọi hành vi tấn công từ chối dịch vụ không được cấp phép đều là **vi phạm pháp luật** theo Luật An toàn thông tin mạng tại Việt Nam và quốc tế.
@@ -28,8 +26,6 @@ Dự án này được phát triển **hoàn toàn phục vụ mục đích giá
 
 - [Tổng quan hệ thống](#tổng-quan-hệ-thống)
 - [Kiến trúc hệ thống](#kiến-trúc-hệ-thống)
-  - [1. Môi trường mạng máy thật (WiFi / LAN)](#1-môi-trường-mạng-máy-thật-wifi--lan)
-  - [2. Môi trường ảo hóa Docker Lab](#2-môi-trường-ảo-hóa-docker-lab)
 - [Các vector tấn công (3 tầng mạng)](#các-vector-tấn-công-3-tầng-mạng)
 - [Mô-đun phát hiện & Vector 10 đặc trưng thời gian thực](#mô-đun-phát-hiện--vector-10-đặc-trưng-thời-gian-thực)
 - [Bảng điều khiển phòng thủ (Victim Defense Console)](#bảng-điều-khiển-phòng-thủ-victim-defense-console)
@@ -39,8 +35,6 @@ Dự án này được phát triển **hoàn toàn phục vụ mục đích giá
 - [Cơ chế phòng thủ trong nhân Kernel (eBPF / XDP)](#cơ-chế-phòng-thủ-trong-nhân-kernel-ebpf--xdp)
 - [Kết quả thực nghiệm](#kết-quả-thực-nghiệm)
 - [Cài đặt & Hướng dẫn khởi chạy nhanh](#cài-đặt--hướng-dẫn-khởi-chạy-nhanh)
-  - [Chế độ A: Demo mạng máy thật (WiFi / LAN)](#chế-độ-a-demo-mạng-máy-thật-wifi--lan)
-  - [Chế độ B: Demo trên 1 máy bằng Docker Lab](#chế-độ-b-demo-trên-1-máy-bằng-docker-lab)
 - [Cấu trúc mã nguồn](#cấu-trúc-mã-nguồn)
 - [Hạn chế & Hướng phát triển](#hạn-chế--hướng-phát-triển)
 
@@ -69,36 +63,7 @@ Hệ thống được tổ chức thành ba trụ cột hoạt động phối h�
 
 ## Kiến trúc hệ thống
 
-### 1. Môi trường mạng máy thật (WiFi / LAN)
-
-Thiết kế phục vụ các buổi báo cáo, thuyết trình thực tế bằng 3 laptop vật lý kết nối vào router WiFi hoặc switch mạng nội bộ:
-
-```
-                  Mạng WiFi / LAN riêng (vd: 192.168.1.0/24 qua DHCP)
-        ┌─────────────────────────┬─────────────────────────┐
-        │                         │                         │
-        ▼                         ▼                         ▼
-┌───────────────────┐     ┌──────────────┐          ┌──────────────┐
-│    Máy Nạn nhân   │     │ Máy Tấn công │          │ Máy Tấn công │
-│  (Victim Laptop)  │     │ (Attacker 1) │          │ (Attacker 2) │
-│   192.168.1.50    │     │ 192.168.1.21 │          │ 192.168.1.22 │
-├───────────────────┤     └──────────────┘          └──────────────┘
-│ • Nginx Web (p80) │            │                         │
-│ • detector.py     │            │                         │
-│   (sniff wlan0)   │◄───────────┴─────────────────────────┘
-│ • Defense Console │      Lưu lượng tấn công: SYN / UDP / HTTP
-│   (:3000 Web UI)  │
-└───────────────────┘
-```
-
-- **Victim Laptop** (`192.168.1.50`): Chạy Nginx (cổng 80), công cụ bắt gói `detector.py` trên giao diện mạng WiFi (`wlan0`/`wlp0s20f3`), và bảng điều khiển `node server.js` (cổng 3000).
-- **Attacker Laptops** (`192.168.1.21`, `192.168.1.22`): Máy phát tải độc lập hoặc được điều phối tự động qua SSH bằng kịch bản `run_ddos_remote.sh`.
-
----
-
-### 2. Môi trường ảo hóa Docker Lab
-
-Môi trường tự động hóa cô lập hoàn toàn trên 1 máy tính đơn lẻ, thiết lập qua `docker-compose.yml`:
+Toàn bộ bài lab chạy trong môi trường ảo hóa cô lập hoàn toàn trên 1 máy tính đơn lẻ, thiết lập qua `docker-compose.yml`:
 
 ```
                        Cầu mạng Docker dos-lab (172.30.0.0/24)
@@ -209,7 +174,7 @@ Giao diện web giám sát chuyên dụng ([`dashboard/`](dashboard/)) chạy tr
 
 ## Bảng điều khiển phát tải Tấn công (Attacker Traffic Generator Console)
 
-Nhằm tối ưu hóa trải nghiệm thực nghiệm trên máy thật (không cần gõ dòng lệnh phức tạp trong lúc thuyết trình), dự án trang bị bảng điều khiển web độc lập ([`attacker_dashboard/`](attacker_dashboard/)) dành riêng cho các máy thử nghiệm tải:
+Để khỏi phải gõ dòng lệnh phức tạp trong lúc thuyết trình, dự án trang bị bảng điều khiển web độc lập ([`attacker_dashboard/`](attacker_dashboard/)) điều khiển trực tiếp các **container attacker** của lab qua `docker exec` (mục tiêu bị khóa trong dải mạng lab `172.30.0.0/24`):
 
 <p align="center">
   <img src="assets/attacker_dashboard.png" alt="Giao diện Attacker Traffic Generator Console" width="100%">
@@ -333,64 +298,6 @@ Nhãn `[HTTP (L7)]` và ICMP trên dashboard do dashboard tự suy ra từ tỷ 
 
 ## Cài đặt & Hướng dẫn khởi chạy nhanh
 
-### Chế độ A: Demo mạng máy thật (WiFi / LAN)
-
-Mô hình gồm **3 laptop thật** kết nối chung 1 mạng Wi-Fi (hoặc Hotspot 4G phát từ điện thoại): **1 Victim + 2 Attacker**.
-> 📖 **Cẩm nang hướng dẫn chi tiết**: Xem toàn bộ quy trình thiết lập, phân chia công việc và kịch bản demo 4 pha tại [`docs/MULTI_MACHINE.md`](docs/MULTI_MACHINE.md).
-
-#### Bước 0: Đồng bộ mã nguồn mới nhất trên CẢ 3 Máy
-```bash
-cd ~/dos-ddos-project && git pull origin main
-```
-Xác định địa chỉ IP và card mạng của từng máy bằng lệnh `hostname -I` hoặc `ip -brief addr` (ví dụ: Victim `192.168.1.100`, Attacker 1 `192.168.1.50`, Attacker 2 `192.168.1.51`).
-
-#### Bước 1: Thiết lập trên Máy Nạn nhân (Victim Laptop — Kết nối Máy chiếu)
-```bash
-# 1. Bật Web Server Nginx cổng 80 (Docker hoặc cài trực tiếp):
-docker run -d --name victim_web -p 80:80 nginx:alpine
-# hoặc: sudo systemctl start nginx
-
-# 2. Khởi chạy Bộ dò kép & Dashboard SOC Console (bộ đếm eBPF/XDP để công tắc phòng thủ chặn được gói):
-cd ~/dos-ddos-project
-sudo .venv/bin/python3 detection/detector.py \
-    --iface wlan0 \
-    --victim 192.168.1.100 \
-    --engine ebpf \
-    --pps 40 --syn 25 \
-    --ml detection/window_model.joblib \
-    --stream | node dashboard/server.js --victim 192.168.1.100
-```
-> ⚠️ `--engine ebpf` cần BCC (`python3-bpfcc`, kernel headers) và `.venv` tạo với `--system-site-packages` — xem cách cài ở [`docs/MULTI_MACHINE.md` mục 1.4](docs/MULTI_MACHINE.md). Với bộ đếm Scapy (bỏ cờ này), công tắc phòng thủ chỉ đổi trạng thái hiển thị, không chặn gói.
-Mở trình duyệt truy cập: **`http://localhost:3000`** (bấm F11 để chiếu toàn màn hình hiển thị biểu đồ lưu lượng trực tiếp, bảng 11 đặc trưng và thanh gạt phòng thủ IPS).
-
-#### Bước 2: Thiết lập trên Hai Máy Tấn công (Attacker Laptops)
-- **Trên Laptop Attacker 1 (kiêm DNS Reflector):**
-  ```bash
-  # 1. Khởi chạy DNS Reflector BIND9 cổng 53 (chỉ cần chạy 1 lần):
-  cd ~/dos-ddos-project/dns && docker run -d --name dns_reflector -p 53:53/udp $(docker build -q .)
-
-  # 2. Khởi chạy Traffic Generator Console:
-  cd ~/dos-ddos-project/attacker_dashboard && node server.js --port 4000
-  ```
-- **Trên Laptop Attacker 2:**
-  ```bash
-  cd ~/dos-ddos-project/attacker_dashboard && node server.js --port 4000
-  ```
-- **Thao tác trên giao diện Web `http://localhost:4000` của cả 2 máy Attacker:**
-  1. Nhập **Target Victim IP:** `192.168.1.100` | **Port:** `80`.
-  2. Nhập **DNS Reflector IP:** `192.168.1.50` (IP Wi-Fi của máy Attacker 1).
-  3. Bấm nút **[🔍 Kiểm tra Kết nối]**: Đèn xanh `🟢 SẴN SÀNG: Ping OK | HTTP 200 OK` báo hiệu đã thông mạng và sẵn sàng phát tải.
-
-#### Bước 3: Kịch bản Trình diễn 4 Pha trước Hội đồng
-1. **Pha 1 (Trạng thái Bình thường - Baseline)**: Cả 2 Attacker chưa bấm gì. Victim hiển thị `BENIGN (An toàn)`, biểu đồ lưu lượng phẳng lặng và bảng 11 đặc trưng ở mức thấp (0–10 pps), Web Service: `UP (200) 1ms`. Thanh trượt phòng thủ ở trạng thái `[🛡️ Phòng thủ: TẮT]`.
-2. **Pha 2 (Tấn công DoS đơn nguồn)**: Attacker 1 bấm `[Kịch bản A: SYN Direct]` &rarr; Victim đổi banner cam `DoS [SYN flood]`, `n_src = 1`, `H(src) ≈ 0.00`. Sau đó Attacker 1 bấm `[STOP ALL TRAFFIC]` để hệ thống tự động hạ nhiệt về `BENIGN`.
-3. **Pha 3 (Tấn công DDoS đa nguồn & DNS Amplification)**: Attacker 1 bấm `[Kịch bản B: SYN Spoofed]`, Attacker 2 bấm `[Kịch bản C: HTTP Paced]` hoặc `[Kịch bản DNS: Amplification]` &rarr; Victim đổi banner đỏ rực `DDoS`, `n_src` tăng vọt lên hàng trăm/nghìn IP, `H(src) > 7.0–8.0 bits`, đồ thị `DNS/s` tăng cao, Web Service bị nghẽn (`SLOW` / `ERR / TIMEOUT`).
-4. **Pha 4 (Kích hoạt Phòng thủ Closed-loop IPS — Đắt giá nhất)**: Ngay trên màn hình máy chiếu, dùng chuột **gạt thanh trượt [🛡️ Phòng thủ: BẬT]** &rarr; eBPF/XDP kích hoạt `XDP_DROP` tại card mạng, số đếm `drop/s` nhảy vọt lên hàng nghìn gói/giây, Web Service của Victim lập tức hồi sinh: **`UP (200) 1ms`** trước mắt Thầy Cô!
-
----
-
-### Chế độ B: Demo trên 1 máy bằng Docker Lab
-
 #### Bước 1: Khởi động hệ thống container
 ```bash
 cd ~/dos-ddos-project
@@ -413,6 +320,12 @@ docker compose ps
   ./run_demo.sh
   ```
 
+* **Hoặc — Bảng điều khiển phát tải Web (1-click, kèm demo phòng thủ)**
+  ```bash
+  node attacker_dashboard/server.js --port 4000
+  ```
+  Mở **`http://localhost:4000`**, bấm từng kịch bản (A/B/C/U/I/DNS) để phát tải từ container attacker vào victim, rồi gạt thanh **Phòng thủ** trên dashboard `:3000` để thấy eBPF/XDP chặn gói và web hồi sinh. (Target bị khóa trong dải mạng lab, không thể trỏ ra IP ngoài.)
+
 ---
 
 ## Cấu trúc mã nguồn
@@ -423,7 +336,6 @@ docker compose ps
 ├── docker-compose.yml            # Định nghĩa hệ thống container ảo hóa mạng dos-lab
 ├── run_demo.sh                   # Kịch bản tự động chạy diễn tập 6 pha tấn công demo
 ├── run_ddos.sh                   # Script điều phối tấn công trong Docker (6 botnet)
-├── run_ddos_remote.sh            # Script điều phối tấn công từ xa qua SSH cho máy thật
 │
 ├── attacks/                      # Công cụ và kịch bản phát sinh lưu lượng
 │   ├── benign_dynamic_users.py   # Mô phỏng người dùng duyệt web thực tế ngẫu nhiên
@@ -445,7 +357,7 @@ docker compose ps
 ├── attacker_dashboard/           # Bảng điều khiển phát tải Tấn công (Attacker Console :4000)
 │   ├── package.json              # Khai báo phụ thuộc (Express, WebSocket)
 │   ├── server.js                 # Backend Node.js (Pre-flight probe, trigger 6 kịch bản, stop)
-│   └── public/                   # Giao diện web người dùng cho 2 laptop Attacker
+│   └── public/                   # Giao diện web điều khiển các container attacker
 │
 ├── dns/                          # Container DNS Reflector BIND9 phục vụ kịch bản DNS Amplification
 │   ├── Dockerfile                # Image Ubuntu + bind9
@@ -471,7 +383,6 @@ docker compose ps
 ├── results/latency_ms/           # Lần chạy lại có mốc ms, dùng cho cột độ trễ (Bảng 6 báo cáo)
 └── docs/                         # Tài liệu thuyết minh lý thuyết và hướng dẫn kỹ thuật
     ├── LyThuyet_DoS_DDoS.md      # Cẩm nang lý thuyết toàn diện về tấn công & phát hiện
-    ├── MULTI_MACHINE.md          # Hướng dẫn chi tiết thiết lập bài lab 3 máy thật qua WiFi
     └── TESTING.md                # Quy trình kiểm thử, xác minh và tái lập kết quả
 ```
 
@@ -479,6 +390,7 @@ docker compose ps
 
 ## Hạn chế & Hướng phát triển
 
+- **Vì sao chỉ chạy trong lab Docker (không demo trên 3 máy thật qua Wi-Fi)**: Các kịch bản cốt lõi (SYN/UDP/ICMP flood) dựa trên **giả mạo IP nguồn** (`hping3 --rand-source`) để mô phỏng botnet hàng nghìn nguồn, nhưng Wi-Fi gia đình, Wi-Fi trường học và hotspot 4G/5G đều đi qua **NAT/CGNAT của nhà mạng** và lọc bỏ gói có IP nguồn giả mạo ngay tại access point/gateway — nên đòn flood giả mạo IP không thể phát ra trên các mạng này. Lab Docker cho toàn quyền tạo gói thô với IP nguồn tùy ý, giữ nguyên đầy đủ các kịch bản (đặc biệt là spoofing và phản xạ DNS).
 - **Thách thức khi gặp IP Spoofing**: Một máy đơn lẻ khi giả mạo địa chỉ IP ngẫu nhiên sẽ tạo ra chữ ký lưu lượng tương tự như hàng nghìn máy botnet phân tán thật đến card mạng nạn nhân.
 - **Tấn công cường độ thấp dạng kéo dài (Low-and-Slow)**: Các ngưỡng thể tích tập trung vào cường độ gói tin, chưa tối ưu đối với các đòn tấn công làm cạn kiệt tài nguyên chậm ở tầng ứng dụng (như Slowloris hay slow-read).
 - **Giới hạn bão hòa đường truyền vật lý**: Cơ chế phòng thủ tại máy chủ (kể cả eBPF/XDP) chỉ bảo vệ được tài nguyên tính toán của máy chủ nhưng không thể ngăn chặn việc bão hòa băng thông đường truyền từ phía nhà cung cấp mạng (ISP); các đòn tấn công thể tích lớn (hàng chục Gbps) cần được xử lý ở các trung tâm lọc rửa (Scrubbing Centers) hoặc qua giao thức BGP Flowspec.
