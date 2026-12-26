@@ -230,6 +230,19 @@ function broadcast(obj) {
   });
 }
 
+// Suy ra loai tan cong tu cac co detector. Dung CHUNG mot cho (server + lich su)
+// de nhan quan client (app.js) va nhat ky khong lech nhau. Thu tu uu tien phai
+// khop app.js: SYN -> DNS amp (UDP sport 53) -> UDP -> L7 (co ACK/SYN) -> ICMP/the tich.
+// Truoc day thieu nhanh dns_amp nen DNS amplification bi ghi nham thanh "UDP Flood".
+function inferAttackType(d) {
+  if (!d || !d.triggered) return null;
+  if (d.syn_flood) return "SYN Flood (L4)";
+  if (d.dns_amp) return "DNS Amplification";
+  if (d.udp_flood) return "UDP Flood (L4)";
+  if ((d.ack || 0) > 0 || (d.syn || 0) > 0) return "HTTP Flood (L7)";
+  return "Volumetric / ICMP (L3)";
+}
+
 // Process incoming metric from detector
 function handleDetectorMetric(d) {
   detectorOnline = true;
@@ -237,13 +250,7 @@ function handleDetectorMetric(d) {
   // Determine current verdict and type
   const isTriggered = !!d.triggered;
   const currentVerdict = isTriggered ? (d.verdict || "DoS") : "BENIGN";
-  let attackType = null;
-  if (isTriggered) {
-    if (d.syn_flood) attackType = "SYN Flood (L4)";
-    else if (d.udp_flood) attackType = "UDP Flood (L4)";
-    else if ((d.ack || 0) > 0 || (d.syn || 0) > 0) attackType = "HTTP Flood (L7)";
-    else attackType = "ICMP Flood (L3)";
-  }
+  const attackType = inferAttackType(d);
 
   // Detect state transitions to emit security log events
   if (currentVerdict !== lastVerdict || attackType !== lastAttackType) {

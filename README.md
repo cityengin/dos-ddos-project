@@ -403,7 +403,7 @@ docker compose ps
 * **Terminal 1: Chạy Detector AI & Dashboard Console**
   ```bash
   cd ~/dos-ddos-project
-  docker exec -i detector python3 /app/detector.py --victim 172.30.0.10 --pps 40 --syn 25 --ml /app/window_model.joblib --stream | node dashboard/server.js --victim 172.30.0.10
+  docker exec -i detector python3 /app/detector.py --victim 172.30.0.10 --pps 40 --syn 25 --engine ebpf --ml /app/window_model.joblib --stream | node dashboard/server.js --victim 172.30.0.10
   ```
   Truy cập giao diện Web tại: **`http://localhost:3000`**.
 
