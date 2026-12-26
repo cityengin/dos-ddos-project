@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Victim Defense Console — DoS/DDoS Real-time Monitor</title>
+  <link rel="stylesheet" href="vendor/uPlot.min.css" />
   <link rel="stylesheet" href="style.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -103,37 +104,84 @@
         </button>
       </section>
 
-      <!-- Main chart + feature table -->
-      <section class="grid-main">
-        <div class="panel panel-chart">
-          <div class="panel-head">
-            <div class="panel-title-group">
-              <h2>Lưu lượng vào Victim</h2>
-              <p class="panel-sub">Tổng gói/giây (đậm) và SYN/giây (mờ) trong 60 giây gần nhất</p>
-            </div>
-            <div class="chart-readout">
-              <span class="readout-val mono" id="val-pps">0</span>
-              <span class="readout-unit">pkts/s</span>
-            </div>
-          </div>
-          <div class="chart-main-wrap">
-            <canvas id="chart-main"></canvas>
-          </div>
-          <div class="chart-foot mono" id="stats-pps">max 0 &middot; avg 0</div>
+      <!-- 6 do thi chuoi thoi gian (uPlot) -->
+      <section class="charts-head">
+        <div class="panel-title-group">
+          <h2>Giám sát máy Victim theo thời gian</h2>
+          <p class="panel-sub" id="charts-sub">Live &middot; cửa sổ 2 phút &middot; lấy mẫu 1s từ container victim</p>
         </div>
-
-        <div class="panel panel-feats">
-          <div class="panel-head">
-            <div class="panel-title-group">
-              <h2>Đặc trưng detector</h2>
-              <p class="panel-sub">11 tín hiệu đầu vào của mô hình ML</p>
-            </div>
-          </div>
-          <div class="feat-table" id="feat-table" role="table">
-            <!-- rows injected by app.js -->
-          </div>
+        <div class="range-bar" id="range-bar">
+          <button class="range-btn active" data-range="live" type="button">Live</button>
+          <button class="range-btn" data-range="300" type="button">5m</button>
+          <button class="range-btn" data-range="900" type="button">15m</button>
+          <button class="range-btn" data-range="3600" type="button">1h</button>
+          <span class="range-frozen" id="range-frozen" style="display:none;">
+            <span id="range-frozen-label">Đang xem sự kiện</span>
+            <button class="btn-ghost" id="btn-back-live" type="button">Quay lại Live</button>
+          </span>
         </div>
       </section>
+
+      <section class="charts-grid">
+        <div class="panel chart-cell"><div class="cc-head"><h3>Traffic vào</h3><span class="cc-unit mono">Mb/s</span></div><div class="uplot-wrap" id="uw-rx"></div></div>
+        <div class="panel chart-cell"><div class="cc-head"><h3>Traffic ra</h3><span class="cc-unit mono">Mb/s</span></div><div class="uplot-wrap" id="uw-tx"></div></div>
+        <div class="panel chart-cell"><div class="cc-head"><h3>Packet vào</h3><span class="cc-unit mono">pkts/s &middot; đỏ = đã chặn</span></div><div class="uplot-wrap" id="uw-pin"></div></div>
+        <div class="panel chart-cell"><div class="cc-head"><h3>Packet ra</h3><span class="cc-unit mono">pkts/s</span></div><div class="uplot-wrap" id="uw-pout"></div></div>
+        <div class="panel chart-cell"><div class="cc-head"><h3>CPU victim</h3><span class="cc-unit mono">% (1 lõi)</span></div><div class="uplot-wrap" id="uw-cpu"></div></div>
+        <div class="panel chart-cell"><div class="cc-head"><h3>Độ trễ web</h3><span class="cc-unit mono">ms</span></div><div class="uplot-wrap" id="uw-lat"></div></div>
+      </section>
+
+      <!-- Lich su tan cong -->
+      <section class="panel history-panel">
+        <div class="panel-head">
+          <div class="panel-title-group">
+            <h2>Lịch sử tấn công</h2>
+            <p class="panel-sub">Mỗi dòng là một đợt DoS/DDoS. Bấm để xem lại 6 đồ thị tại thời điểm đó.</p>
+          </div>
+          <span class="count mono" id="history-count">0 đợt</span>
+        </div>
+        <div class="hist-head mono">
+          <span>Bắt đầu</span><span>Thời lượng</span><span>Loại</span><span>Đỉnh pps</span><span>Đỉnh Mb/s</span><span>Nguồn</span><span>IP nổi bật</span><span>Đã chặn</span>
+        </div>
+        <div class="hist-list" id="history-list">
+          <div class="src-empty" id="history-empty">Chưa ghi nhận đợt tấn công nào.</div>
+        </div>
+      </section>
+
+      <!-- Dac trung chi tiet (thu gon) -->
+      <details class="details-feats">
+        <summary>Đặc trưng chi tiết — 11 tín hiệu detector &amp; biểu đồ gói/SYN</summary>
+        <section class="grid-main">
+          <div class="panel panel-chart">
+            <div class="panel-head">
+              <div class="panel-title-group">
+                <h2>Lưu lượng vào Victim</h2>
+                <p class="panel-sub">Tổng gói/giây (đậm) và SYN/giây (mờ) trong 60 giây gần nhất</p>
+              </div>
+              <div class="chart-readout">
+                <span class="readout-val mono" id="val-pps">0</span>
+                <span class="readout-unit">pkts/s</span>
+              </div>
+            </div>
+            <div class="chart-main-wrap">
+              <canvas id="chart-main"></canvas>
+            </div>
+            <div class="chart-foot mono" id="stats-pps">max 0 &middot; avg 0</div>
+          </div>
+
+          <div class="panel panel-feats">
+            <div class="panel-head">
+              <div class="panel-title-group">
+                <h2>Đặc trưng detector</h2>
+                <p class="panel-sub">11 tín hiệu đầu vào của mô hình ML</p>
+              </div>
+            </div>
+            <div class="feat-table" id="feat-table" role="table">
+              <!-- rows injected by app.js -->
+            </div>
+          </div>
+        </section>
+      </details>
 
       <!-- Sources + event log -->
       <section class="grid-split">
@@ -178,6 +226,7 @@
     <footer class="footer mono">DoS/DDoS Simulation &amp; Detection Lab &middot; DUT PBL3 &middot; isolated Docker host</footer>
   </div>
 
+  <script src="vendor/uPlot.iife.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

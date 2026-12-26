@@ -51,3 +51,6 @@ desktop.ini
 *.bak
 *~
 *.pdf
+
+# runtime dashboard data (attack history)
+dashboard/data/

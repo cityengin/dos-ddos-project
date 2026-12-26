@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "express": "^4.21.2",
+    "uplot": "^1.6.32",
     "ws": "^8.18.0"
   }
 }

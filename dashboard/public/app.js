@@ -83,6 +83,8 @@
           msg.events.forEach((e) => appendEvent(e, false));
         }
         if (Array.isArray(msg.history)) msg.history.forEach(onMetric);
+        if (Array.isArray(msg.timeseries)) seedTimeseries(msg.timeseries);
+        if (Array.isArray(msg.attackHistory)) seedHistory(msg.attackHistory);
         break;
       case "defense_status": if (msg.active !== undefined) updateDefenseUI(msg.active); break;
       case "detector": setPill("pill-detector", !!msg.up, msg.up ? "Online" : "Offline"); break;
@@ -91,6 +93,9 @@
       case "health": onHealth(msg); break;
       case "sim_status": updateSimUI(msg); break;
       case "clear_logs": $("log-list").innerHTML = ""; break;
+      case "sysmetric": onSysMetric(msg.data); break;
+      case "history_add": addHistoryRow(msg.data, true); break;
+      case "series": onSeries(msg); break;
     }
   }
 
@@ -411,5 +416,183 @@
   const ICON_SHIELD_OK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`;
   const ICON_ALERT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
 
+  // ====== 6 do thi chuoi thoi gian (uPlot) ======
+  const TS_MAX = 3600;
+  const TS_KEYS = ["rxMbps", "txMbps", "pktIn", "pktOut", "blocked", "cpu", "latency"];
+  const TS = { t: [] };
+  TS_KEYS.forEach((k) => { TS[k] = []; });
+
+  const CHART_DEFS = [
+    { id: "uw-rx",   series: [{ key: "rxMbps",  label: "Mb/s",   color: "#eab308", dec: 1, fill: true }] },
+    { id: "uw-tx",   series: [{ key: "txMbps",  label: "Mb/s",   color: "#39b776", dec: 1, fill: true }] },
+    { id: "uw-pin",  series: [{ key: "pktIn",   label: "pkts/s", color: "#5b9dff", dec: 0, fill: true },
+                             { key: "blocked",  label: "đã chặn", color: "#e5565b", dec: 0, fill: false }] },
+    { id: "uw-pout", series: [{ key: "pktOut",  label: "pkts/s", color: "#39b776", dec: 0, fill: true }] },
+    { id: "uw-cpu",  series: [{ key: "cpu",     label: "%",      color: "#5b9dff", dec: 1, fill: true }] },
+    { id: "uw-lat",  series: [{ key: "latency", label: "ms",     color: "#a78bfa", dec: 0, fill: true }] },
+  ];
+  const charts = [];
+  let rangeMode = "live";  // 'live' | 'frozen'
+  let rangeWidth = 120;    // so giay hien thi khi Live
+  let frozen = null;       // {series, episode} khi xem lai 1 dot
+
+  function fmtNum(v, dec) { return v == null ? "--" : (dec > 0 ? v.toFixed(dec) : Math.round(v).toLocaleString()); }
+
+  function uAxis(isX) {
+    return {
+      stroke: "#70757e",
+      grid: { stroke: "rgba(255,255,255,0.05)", width: 1 },
+      ticks: { stroke: "rgba(255,255,255,0.06)", width: 1 },
+      font: "11px JetBrains Mono, monospace",
+      size: isX ? 32 : 46,
+    };
+  }
+
+  function buildCharts() {
+    if (typeof uPlot === "undefined") { console.warn("uPlot chua nap"); return; }
+    CHART_DEFS.forEach((def) => {
+      const el = $(def.id);
+      if (!el) return;
+      const series = [{}];
+      def.series.forEach((s) => series.push({
+        label: s.label, stroke: s.color, width: 1.7, points: { show: false },
+        fill: s.fill ? hexA(s.color, 0.13) : undefined,
+        value: (u, v) => fmtNum(v, s.dec),
+      }));
+      const opts = {
+        width: el.clientWidth || 320,
+        height: 150,
+        cursor: { sync: { key: "soc" }, points: { size: 4 } },
+        legend: { show: def.series.length > 1 },
+        scales: { x: { time: true } },
+        axes: [uAxis(true), uAxis(false)],
+        series,
+      };
+      const u = new uPlot(opts, [[], ...def.series.map(() => [])], el);
+      charts.push({ u, def, el });
+    });
+    window.addEventListener("resize", resizeCharts);
+  }
+
+  let resizeTO = null;
+  function resizeCharts() {
+    clearTimeout(resizeTO);
+    resizeTO = setTimeout(() => {
+      charts.forEach((c) => c.u.setSize({ width: c.el.clientWidth || 320, height: 150 }));
+    }, 120);
+  }
+
+  function liveData(def) { return [TS.t, ...def.series.map((s) => TS[s.key])]; }
+  function frozenData(def, s) {
+    return [s.map((p) => p.t), ...def.series.map((sr) => s.map((p) => (p[sr.key] == null ? null : p[sr.key])))];
+  }
+
+  function refreshCharts() {
+    if (!charts.length) return;
+    if (rangeMode === "frozen" && frozen) {
+      const s = frozen.series;
+      const xmin = s.length ? s[0].t : 0, xmax = s.length ? s[s.length - 1].t : xmin + 1;
+      charts.forEach((c) => { c.u.setData(frozenData(c.def, s)); c.u.setScale("x", { min: xmin, max: xmax }); });
+    } else {
+      const last = TS.t.length ? TS.t[TS.t.length - 1] : Math.floor(Date.now() / 1000);
+      charts.forEach((c) => { c.u.setData(liveData(c.def)); c.u.setScale("x", { min: last - rangeWidth, max: last }); });
+    }
+  }
+
+  function pushPoint(p) {
+    TS.t.push(p.t);
+    TS_KEYS.forEach((k) => TS[k].push(p[k] == null ? null : p[k]));
+    if (TS.t.length > TS_MAX) { TS.t.shift(); TS_KEYS.forEach((k) => TS[k].shift()); }
+  }
+  function seedTimeseries(arr) { arr.forEach(pushPoint); if (rangeMode === "live") refreshCharts(); }
+  function onSysMetric(p) { if (!p) return; pushPoint(p); if (rangeMode === "live") refreshCharts(); }
+
+  (function initRangeBar() {
+    const bar = $("range-bar");
+    if (!bar) return;
+    bar.querySelectorAll(".range-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        rangeMode = "live"; frozen = null;
+        rangeWidth = btn.dataset.range === "live" ? 120 : parseInt(btn.dataset.range, 10);
+        bar.querySelectorAll(".range-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".hist-row.sel").forEach((r) => r.classList.remove("sel"));
+        $("range-frozen").style.display = "none";
+        const sub = $("charts-sub");
+        if (sub) sub.textContent = `Live · cửa sổ ${rangeWidth >= 3600 ? "1 giờ" : rangeWidth >= 60 ? rangeWidth / 60 + " phút" : rangeWidth + "s"} · lấy mẫu 1s`;
+        refreshCharts();
+      });
+    });
+    const back = $("btn-back-live");
+    if (back) back.addEventListener("click", () => {
+      rangeMode = "live"; frozen = null;
+      document.querySelectorAll(".hist-row.sel").forEach((r) => r.classList.remove("sel"));
+      $("range-frozen").style.display = "none";
+      const live = bar.querySelector('.range-btn[data-range="live"]');
+      bar.querySelectorAll(".range-btn").forEach((b) => b.classList.toggle("active", b === live));
+      refreshCharts();
+    });
+  })();
+
+  // ====== Lich su tan cong ======
+  function fmtDur(s) { s = Math.round(s || 0); return s >= 60 ? `${Math.floor(s / 60)}m${s % 60 ? (s % 60) + "s" : ""}` : `${s}s`; }
+
+  function histRow(e) {
+    const row = document.createElement("div");
+    row.className = "hist-row " + (e.verdict === "DDoS" ? "ddos" : "dos");
+    row.dataset.id = e.id;
+    const chip = e.verdict === "DDoS" ? "crit" : "warn";
+    row.innerHTML = `
+      <span class="mono">${e.startTime || "--"}</span>
+      <span class="mono">${fmtDur(e.durationS)}</span>
+      <span><span class="verdict-chip ${chip}">${e.verdict || "?"}</span><span class="htype"></span></span>
+      <span class="mono">${(e.peakPps || 0).toLocaleString()}</span>
+      <span class="mono">${(e.peakMbps || 0).toFixed(1)}</span>
+      <span class="mono">${(e.maxNsrc || 0).toLocaleString()}</span>
+      <span class="mono htopip"></span>
+      <span class="mono">${(e.blockedTotal || 0).toLocaleString()}</span>`;
+    row.querySelector(".htype").textContent = e.type || "—";
+    row.querySelector(".htopip").textContent = e.topSrc ? e.topSrc.ip : "—";
+    row.addEventListener("click", () => {
+      document.querySelectorAll(".hist-row.sel").forEach((r) => r.classList.remove("sel"));
+      row.classList.add("sel");
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ action: "get_series", id: e.id }));
+    });
+    return row;
+  }
+  function addHistoryRow(e, prepend) {
+    const list = $("history-list");
+    if (!list) return;
+    const empty = $("history-empty");
+    if (empty) empty.style.display = "none";
+    const row = histRow(e);
+    if (prepend && list.firstChild) list.insertBefore(row, list.firstChild);
+    else list.appendChild(row);
+    const c = $("history-count");
+    if (c) c.textContent = `${list.querySelectorAll(".hist-row").length} đợt`;
+  }
+  function seedHistory(arr) {
+    const list = $("history-list");
+    if (!list) return;
+    list.querySelectorAll(".hist-row").forEach((r) => r.remove());
+    const empty = $("history-empty");
+    if (empty) empty.style.display = arr.length ? "none" : "";
+    arr.forEach((e) => addHistoryRow(e, false));
+  }
+  function onSeries(msg) {
+    if (!msg || !Array.isArray(msg.series)) return;
+    frozen = { series: msg.series, episode: msg.episode };
+    rangeMode = "frozen";
+    const bar = $("range-bar");
+    if (bar) bar.querySelectorAll(".range-btn").forEach((b) => b.classList.remove("active"));
+    const fz = $("range-frozen");
+    if (fz) {
+      fz.style.display = "inline-flex";
+      const lbl = $("range-frozen-label");
+      if (lbl && msg.episode) lbl.textContent = `Sự kiện ${msg.episode.verdict} lúc ${msg.episode.startTime} (${fmtDur(msg.episode.durationS)})`;
+    }
+    refreshCharts();
+  }
+
+  buildCharts();
   connect();
 })();

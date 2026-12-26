@@ -226,3 +226,55 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
   .verdict { flex-direction: column; align-items: stretch; }
   .src-head, .src-row { grid-template-columns: 24px 1fr 60px 90px; }
 }
+
+/* ===== 6 do thi chuoi thoi gian (uPlot) + lich su tan cong ===== */
+.charts-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.range-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.range-btn { background: none; border: 1px solid var(--line); color: var(--text-2); font: inherit; font-size: 12px;
+  padding: 5px 12px; border-radius: var(--r-sm); cursor: pointer; transition: all 0.15s var(--ease); }
+.range-btn:hover { border-color: rgba(255,255,255,0.18); color: var(--text); }
+.range-btn.active { background: var(--accent); border-color: var(--accent); color: #0b1220; font-weight: 600; }
+.range-frozen { display: inline-flex; align-items: center; gap: 8px; margin-left: 6px; padding-left: 10px;
+  border-left: 1px solid var(--line); color: var(--warn); font-size: 12px; }
+
+.charts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.chart-cell { padding: 12px 14px 8px; }
+.cc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.cc-head h3 { font-size: 13px; font-weight: 500; color: var(--text); }
+.cc-unit { color: var(--text-3); font-size: 11px; }
+.uplot-wrap { width: 100%; min-height: 150px; }
+
+.history-panel { overflow-x: auto; }
+.hist-head, .hist-row { display: grid; min-width: 760px;
+  grid-template-columns: 92px 76px minmax(150px, 1.4fr) 84px 84px 72px 128px 80px; gap: 8px; align-items: center; }
+.hist-head { color: var(--text-3); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 0 8px 8px; border-bottom: 1px solid var(--line-soft); }
+.hist-list { display: flex; flex-direction: column; }
+.hist-row { font-size: 12.5px; padding: 9px 8px; border-bottom: 1px solid var(--line-soft); cursor: pointer;
+  transition: background 0.12s var(--ease); }
+.hist-row:hover { background: rgba(255,255,255,0.03); }
+.hist-row.sel { background: rgba(91,157,255,0.10); box-shadow: inset 2px 0 0 var(--accent); }
+.hist-row.ddos { box-shadow: inset 2px 0 0 var(--crit); }
+.hist-row.ddos.sel { box-shadow: inset 2px 0 0 var(--accent); }
+.verdict-chip { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
+.verdict-chip.warn { background: rgba(224,163,58,0.16); color: var(--warn); }
+.verdict-chip.crit { background: rgba(229,86,91,0.16); color: var(--crit); }
+
+.details-feats { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.details-feats > summary { cursor: pointer; padding: 14px 18px; font-size: 13px; color: var(--text-2);
+  list-style: none; user-select: none; }
+.details-feats > summary::-webkit-details-marker { display: none; }
+.details-feats > summary::before { content: "▸ "; color: var(--text-3); }
+.details-feats[open] > summary::before { content: "▾ "; }
+.details-feats[open] > summary { border-bottom: 1px solid var(--line-soft); }
+.details-feats .grid-main { padding: 16px; }
+
+/* uPlot cho nen toi */
+.uplot { font-family: var(--mono); }
+.u-legend { font-size: 11px; color: var(--text-2); }
+.u-legend .u-marker { border-radius: 2px; }
+.u-legend th { font-weight: 500; }
+
+@media (max-width: 860px) {
+  .charts-grid { grid-template-columns: 1fr; }
+}

@@ -41,6 +41,25 @@ let wss = null;
 const eventLog = []; // in-memory event log (last 100 events)
 const metricHistory = []; // in-memory rolling metric history (last 60 windows)
 
+// ---- Chuoi thoi gian he thong (sampler doc victim container) + lich su tan cong ----
+const VICTIM_CONTAINER = getArg("--victim-container", process.env.VICTIM_CONTAINER || "victim");
+const SAMPLE_MS = 1000;      // lay mau moi 1 giay cho 6 do thi
+const TS_LEN = 3600;         // giu 1 gio chuoi thoi gian trong RAM
+const SERIES_PAD = 15;       // so diem lay TRUOC khi tan cong bat dau (de do thi thay pha tang)
+const HISTORY_MAX = 200;     // so dot tan cong luu toi da
+const HISTORY_DIR = path.join(__dirname, "data");
+const HISTORY_FILE = path.join(HISTORY_DIR, "attack_history.json");
+
+const timeseries = [];   // [{t, rxMbps, txMbps, pktIn, pktOut, blocked, cpu, latency}]
+let prevSample = null;   // {ts, rxb, txb, rxp, txp, cpu} de tinh delta giua 2 lan lay mau
+let sampleInFlight = false;
+let lastBlockedPps = 0;  // blocked_pps moi nhat tu detector (ghep vao do thi Packet vao)
+let lastLatency = null;  // do tre web (ms) tu probe suc khoe
+
+let attackHistory = [];  // [{id,startTs,...,series:[...]}] - nap tu file, luu khi ket thuc dot
+let attackActive = false;
+let curEpisode = null;
+
 // Dynamic Benign User Simulator State
 let simProc = null;
 let simStatus = {
@@ -243,6 +262,114 @@ function inferAttackType(d) {
   return "Volumetric / ICMP (L3)";
 }
 
+// ---- Lich su tan cong: nap/luu file de khong mat khi tat dashboard ----
+function loadHistory() {
+  try {
+    if (fs.existsSync(HISTORY_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(HISTORY_FILE, "utf8"));
+      if (Array.isArray(raw)) attackHistory = raw;
+    }
+  } catch (e) { console.error("[history] khong doc duoc file:", e.message); }
+}
+function saveHistory() {
+  try {
+    fs.mkdirSync(HISTORY_DIR, { recursive: true });
+    fs.writeFileSync(HISTORY_FILE, JSON.stringify(attackHistory), "utf8");
+  } catch (e) { console.error("[history] khong ghi duoc file:", e.message); }
+}
+// Bo truong series (nang) khi gui danh sach; series chi gui rieng khi bam vao 1 dong
+function episodeSummary(e) {
+  const { series, ...rest } = e;
+  return rest;
+}
+
+// ---- Theo doi tung dot tan cong tu chuoi verdict cua detector ----
+function startEpisode(d, attackType) {
+  const now = Date.now();
+  curEpisode = {
+    id: now + "_" + Math.random().toString(36).slice(2, 7),
+    startTs: now,
+    startTime: new Date(now).toLocaleTimeString(),
+    endTs: null, endTime: null, durationS: 0,
+    verdict: d.verdict || "DoS",
+    type: attackType || "—",
+    peakPps: 0, peakMbps: 0, maxNsrc: 0,
+    topSrc: null, blockedTotal: 0,
+    series: timeseries.slice(-SERIES_PAD).map((p) => ({ ...p })),
+  };
+}
+function updateEpisode(d, attackType) {
+  if (!curEpisode) return;
+  if (d.verdict === "DDoS") curEpisode.verdict = "DDoS";       // DDoS uu tien hon DoS
+  if (attackType) curEpisode.type = attackType;
+  curEpisode.peakPps = Math.max(curEpisode.peakPps, Math.round(d.pps || 0));
+  curEpisode.maxNsrc = Math.max(curEpisode.maxNsrc, d.n_src || 0);
+  curEpisode.blockedTotal += Math.round(d.blocked_pps || 0);   // ~ tong goi chan (cua so ~1s)
+  const t0 = d.top_sources && d.top_sources[0];
+  if (t0 && (!curEpisode.topSrc || (t0.pps || 0) > (curEpisode.topSrc.pps || 0))) {
+    curEpisode.topSrc = { ip: t0.ip, pps: t0.pps || 0 };
+  }
+}
+function finalizeEpisode() {
+  if (!curEpisode) return;
+  const now = Date.now();
+  curEpisode.endTs = now;
+  curEpisode.endTime = new Date(now).toLocaleTimeString();
+  curEpisode.durationS = Math.max(1, Math.round((now - curEpisode.startTs) / 1000));
+  attackHistory.unshift(curEpisode);
+  if (attackHistory.length > HISTORY_MAX) attackHistory.length = HISTORY_MAX;
+  saveHistory();
+  broadcast({ type: "history_add", data: episodeSummary(curEpisode) });
+  curEpisode = null;
+}
+
+// ---- Sampler: doc victim container moi 1s de dung 6 do thi (byte/goi/CPU) ----
+function sampleVictim() {
+  if (sampleInFlight) return;
+  sampleInFlight = true;
+  const cmd =
+    "cat /sys/class/net/eth0/statistics/rx_bytes " +
+    "/sys/class/net/eth0/statistics/tx_bytes " +
+    "/sys/class/net/eth0/statistics/rx_packets " +
+    "/sys/class/net/eth0/statistics/tx_packets " +
+    "/sys/fs/cgroup/cpu.stat";
+  const p = spawn("docker", ["exec", VICTIM_CONTAINER, "sh", "-c", cmd]);
+  let out = "";
+  p.stdout.on("data", (c) => { out += c.toString(); });
+  p.on("error", () => { sampleInFlight = false; });  // docker thieu / container tat -> bo qua
+  p.on("close", (code) => {
+    sampleInFlight = false;
+    if (code !== 0) return;
+    const lines = out.split("\n").map((s) => s.trim()).filter(Boolean);
+    if (lines.length < 4) return;
+    const rxb = +lines[0], txb = +lines[1], rxp = +lines[2], txp = +lines[3];
+    const cpuLine = lines.find((l) => l.startsWith("usage_usec"));
+    const cpu = cpuLine ? +cpuLine.split(/\s+/)[1] : 0;
+    const now = Date.now();
+    if (prevSample) {
+      const dt = (now - prevSample.ts) / 1000 || 1;  // giay troi qua THAT (khong gia dinh 1.0)
+      const point = {
+        t: Math.round(now / 1000),
+        rxMbps: Math.max(0, ((rxb - prevSample.rxb) * 8) / dt / 1e6),
+        txMbps: Math.max(0, ((txb - prevSample.txb) * 8) / dt / 1e6),
+        pktIn: Math.max(0, Math.round((rxp - prevSample.rxp) / dt)),
+        pktOut: Math.max(0, Math.round((txp - prevSample.txp) / dt)),
+        blocked: Math.round(lastBlockedPps),
+        cpu: Math.max(0, ((cpu - prevSample.cpu) / 1e6) / dt * 100),  // % tren 1 loi
+        latency: lastLatency,
+      };
+      timeseries.push(point);
+      if (timeseries.length > TS_LEN) timeseries.shift();
+      if (curEpisode) {
+        curEpisode.peakMbps = Math.max(curEpisode.peakMbps, point.rxMbps);
+        curEpisode.series.push(point);
+      }
+      broadcast({ type: "sysmetric", data: point });
+    }
+    prevSample = { ts: now, rxb, txb, rxp, txp, cpu };
+  });
+}
+
 // Process incoming metric from detector
 function handleDetectorMetric(d) {
   detectorOnline = true;
@@ -251,6 +378,16 @@ function handleDetectorMetric(d) {
   const isTriggered = !!d.triggered;
   const currentVerdict = isTriggered ? (d.verdict || "DoS") : "BENIGN";
   const attackType = inferAttackType(d);
+  lastBlockedPps = d.blocked_pps || 0;  // sampler ghep vao duong "da chan" cua do thi Packet vao
+
+  // Theo doi dot tan cong cho LICH SU (bat dau khi trigger, ket thuc khi ve BENIGN)
+  if (isTriggered) {
+    if (!attackActive) { startEpisode(d, attackType); attackActive = true; }
+    updateEpisode(d, attackType);
+  } else if (attackActive) {
+    finalizeEpisode();
+    attackActive = false;
+  }
 
   // Detect state transitions to emit security log events
   if (currentVerdict !== lastVerdict || attackType !== lastAttackType) {
@@ -403,6 +540,7 @@ function probeHealth() {
   const req = http.get(`http://${PROBE_TARGET}:80/`, { timeout: 2000 }, (res) => {
     const latency = Date.now() - startTime;
     const ok = res.statusCode >= 200 && res.statusCode < 400;
+    lastLatency = latency;  // do tre web cho do thi (cap nhat moi lan probe)
     lastHealth = {
       ok,
       status: String(res.statusCode),
@@ -417,6 +555,7 @@ function probeHealth() {
   });
 
   req.on("error", (err) => {
+    lastLatency = null;  // web khong phan hoi -> khong co so do tre
     lastHealth = {
       ok: false,
       status: "ERR",
@@ -432,6 +571,7 @@ function probeHealth() {
 
   req.on("timeout", () => {
     req.destroy();
+    lastLatency = 2000;  // qua han 2s -> ghi tran do thi o 2000 ms
     lastHealth = {
       ok: false,
       status: "TIMEOUT",
@@ -447,7 +587,7 @@ function probeHealth() {
 
 // Initial probe + interval
 probeHealth();
-setInterval(probeHealth, 2500);
+setInterval(probeHealth, SAMPLE_MS);
 
 // WebSocket connection handling
 wss.on("connection", (ws) => {
@@ -464,6 +604,9 @@ wss.on("connection", (ws) => {
       history: metricHistory,
       events: eventLog.slice(0, 50),
       defenseActive,
+      timeseries: timeseries.slice(-900),          // mo 15 phut gan nhat cho 6 do thi
+      attackHistory: attackHistory.map(episodeSummary),
+      sampleInterval: SAMPLE_MS,
     })
   );
 
@@ -483,6 +626,15 @@ wss.on("connection", (ws) => {
       } else if (msg.action === "toggle_defense") {
         const target = typeof msg.enabled === "boolean" ? msg.enabled : !defenseActive;
         setDefenseState(target);
+      } else if (msg.action === "get_series") {
+        // Bam vao 1 dong lich su -> gui chuoi thoi gian cua dot do de do thi nhay toi
+        const e = attackHistory.find((x) => x.id === msg.id);
+        ws.send(JSON.stringify({
+          type: "series",
+          id: msg.id,
+          series: e ? e.series : [],
+          episode: e ? episodeSummary(e) : null,
+        }));
       }
     } catch {
       /* ignore */
@@ -492,6 +644,10 @@ wss.on("connection", (ws) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`[dashboard] Victim Defense Console running at http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}`);
+  loadHistory();
+  console.log(`[dashboard] Da nap ${attackHistory.length} dot tan cong tu lich su.`);
+  sampleVictim();                        // lay mau dau de co moc delta
+  setInterval(sampleVictim, SAMPLE_MS);  // sampler 6 do thi (byte/goi/CPU victim)
   startDetector();
   startSimulator();
 });
