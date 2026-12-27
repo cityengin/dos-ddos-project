@@ -101,6 +101,24 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .btn-scenario:hover { border-color: rgba(91,157,255,0.4); color: var(--text); }
 .scen.active { border-color: rgba(229,86,91,0.5); }
 .scen.active .btn-scenario { background: rgba(229,86,91,0.12); border-color: rgba(229,86,91,0.5); color: var(--crit); }
+.scen-note { color: var(--warn); font-size: 11.5px; }
+.scen-wide { grid-column: 1 / -1; }
+
+/* intensity segmented control (paced / max) */
+.block-head-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+.intensity { display: inline-flex; align-items: center; gap: 9px; }
+.intensity-label { color: var(--text-3); font-size: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--surface); }
+.seg-btn { background: none; border: none; color: var(--text-2); font: inherit; font-size: 12.5px; padding: 6px 15px; cursor: pointer; transition: background 0.15s var(--ease), color 0.15s var(--ease); }
+.seg-btn + .seg-btn { border-left: 1px solid var(--line); }
+.seg-btn:hover { color: var(--text); }
+.seg-btn[data-intensity="paced"].active { background: var(--accent); color: #0b1220; font-weight: 600; }
+.seg-btn[data-intensity="max"].active { background: var(--crit); color: #fff; font-weight: 600; }
+
+/* pps field dimmed when Max (pps bi bo qua) */
+.field-hint { color: var(--text-3); font-weight: 400; font-size: 11px; }
+.field.dim { opacity: 0.5; }
+.field.dim input { pointer-events: none; }
 
 /* console */
 .console { background: #0c0d0f; border: 1px solid var(--line-soft); border-radius: var(--r); padding: 12px 14px; height: 300px; overflow-y: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.7; }

@@ -19,7 +19,7 @@
         </span>
         <div class="brand-text">
           <span class="brand-name">Traffic Generator Console</span>
-          <span class="brand-meta">Bộ phát tải kịch bản DoS/DDoS &middot; phát từ container attacker (lab Docker)</span>
+          <span class="brand-meta">Bộ phát tải DoS/DDoS &middot; 7 kịch bản &middot; phát từ container attacker (lab Docker)</span>
         </div>
       </div>
 
@@ -45,7 +45,7 @@
         <div class="panel-head">
           <div class="panel-title-group">
             <h2>Cấu hình mục tiêu &amp; kiểm tra sẵn sàng</h2>
-            <p class="panel-sub">Thăm dò kết nối (ping) và dịch vụ web (HTTP 200) trước khi phát tải</p>
+            <p class="panel-sub">Thăm dò kết nối (ping) và dịch vụ web (HTTP) trước khi phát tải</p>
           </div>
         </div>
 
@@ -63,7 +63,7 @@
             <input type="text" id="input-reflector" class="mono" placeholder="172.30.0.30" value="172.30.0.30" />
           </div>
           <div class="field sm">
-            <label for="input-pps">Tốc độ (pps)</label>
+            <label for="input-pps">pps <span class="field-hint">(chỉ khi Paced)</span></label>
             <input type="number" id="input-pps" class="mono" placeholder="200" value="200" min="10" max="5000" />
           </div>
           <div class="field btn-field">
@@ -79,7 +79,7 @@
             <span class="res-badge" id="badge-ping">Ping --</span>
             <span class="res-badge" id="badge-http">HTTP --</span>
           </div>
-          <p class="check-msg" id="check-result-msg">Đang chuẩn bị...</p>
+          <p class="check-msg" id="check-result-msg">Đang chuẩn bị</p>
         </div>
       </section>
 
@@ -88,54 +88,73 @@
         <div class="block-head">
           <div class="panel-title-group">
             <h2>Kịch bản thử nghiệm</h2>
-            <p class="panel-sub">Phát tải liên tục theo giao thức &amp; tầng mạng. Nhấn Dừng khi xong bài đo.</p>
+            <p class="panel-sub">Bấm để phát tải liên tục từ container attacker. Nhấn lại nút đó, hoặc Dừng tất cả, để ngắt</p>
           </div>
-          <div class="timer" id="running-timer" style="display:none;">
-            <span class="timer-dot"></span>
-            <span>đang phát <strong id="timer-text" class="mono">00:00</strong></span>
+          <div class="block-head-right">
+            <div class="timer" id="running-timer" style="display:none;">
+              <span class="timer-dot"></span>
+              <span>đang phát <strong id="timer-text" class="mono">00:00</strong></span>
+            </div>
+            <div class="intensity">
+              <span class="intensity-label">Cường độ</span>
+              <div class="seg" id="intensity-seg" role="group" aria-label="Cường độ phát tải">
+                <button class="seg-btn" data-intensity="paced" type="button">Paced</button>
+                <button class="seg-btn active" data-intensity="max" type="button">Max</button>
+              </div>
+            </div>
           </div>
         </div>
 
         <div class="scen-grid">
-          <article class="scen" id="card-scen-A">
-            <div class="scen-top"><span class="scen-meta mono">L4 · TCP SYN trực tiếp · hping3</span><span class="scen-code mono">A</span></div>
-            <h3 class="scen-title">TCP SYN Flood (direct)</h3>
-            <p class="scen-desc">Bắn SYN từ IP thật của container attacker vào cổng 80, tạo kết nối nửa mở làm cạn bảng SYN backlog. Một nguồn &rarr; DoS.</p>
-            <button class="btn-scenario" data-scenario="A" type="button"></button>
+          <article class="scen" id="card-scen-SYN_DOS">
+            <div class="scen-top"><span class="scen-meta mono">L4 · TCP SYN · hping3</span><span class="scen-code mono">DoS</span></div>
+            <h3 class="scen-title">SYN Flood — 1 nguồn</h3>
+            <p class="scen-desc">Một container bắn SYN vào cổng 80, tạo kết nối nửa mở. n_src=1, H(src)=0 → một nguồn, DoS</p>
+            <button class="btn-scenario" data-scenario="SYN_DOS" type="button"></button>
           </article>
 
-          <article class="scen" id="card-scen-B">
-            <div class="scen-top"><span class="scen-meta mono">L4 · SYN spoof · rand-source</span><span class="scen-code mono">B</span></div>
-            <h3 class="scen-title">TCP SYN Spoofing</h3>
-            <p class="scen-desc">SYN với IP nguồn ngẫu nhiên hoàn toàn, giả lập botnet phân tán (H(src) &gt; 10). Nhiều nguồn &rarr; DDoS.</p>
-            <button class="btn-scenario" data-scenario="B" type="button"></button>
+          <article class="scen" id="card-scen-SYN_DDOS">
+            <div class="scen-top"><span class="scen-meta mono">L4 · TCP SYN spoof · 6 nguồn</span><span class="scen-code mono">DDoS</span></div>
+            <h3 class="scen-title">SYN Flood — 6 nguồn giả mạo</h3>
+            <p class="scen-desc">Sáu container bắn SYN với IP nguồn ngẫu nhiên, giả lập botnet phân tán. H(src) cao → DDoS</p>
+            <span class="scen-note">Max: ngắt Internet trước khi bắn</span>
+            <button class="btn-scenario" data-scenario="SYN_DDOS" type="button"></button>
           </article>
 
-          <article class="scen" id="card-scen-C">
-            <div class="scen-top"><span class="scen-meta mono">L7 · HTTP GET · paced</span><span class="scen-code mono">C</span></div>
-            <h3 class="scen-title">HTTP Flood (paced)</h3>
-            <p class="scen-desc">GET hợp lệ có kiểm soát nhịp qua 20 luồng, cạn worker pool Nginx. ACK nhiều hơn SYN (dấu hiệu L7).</p>
-            <button class="btn-scenario" data-scenario="C" type="button"></button>
+          <article class="scen" id="card-scen-UDP_DOS">
+            <div class="scen-top"><span class="scen-meta mono">L4 · UDP · hping3</span><span class="scen-code mono">DoS</span></div>
+            <h3 class="scen-title">UDP Flood — 1 nguồn</h3>
+            <p class="scen-desc">Một container bơm UDP vào cổng 80, nghẽn xử lý gói tầng L4. Đồ thị UDP/s vọt, SYN/ACK = 0</p>
+            <button class="btn-scenario" data-scenario="UDP_DOS" type="button"></button>
           </article>
 
-          <article class="scen" id="card-scen-U">
-            <div class="scen-top"><span class="scen-meta mono">L4 · UDP volumetric · hping3</span><span class="scen-code mono">U</span></div>
-            <h3 class="scen-title">UDP Volumetric Flood</h3>
-            <p class="scen-desc">Bão UDP vào cổng 80, nghẽn băng thông và tiêu hao xử lý gói tầng L4 của nạn nhân.</p>
-            <button class="btn-scenario" data-scenario="U" type="button"></button>
+          <article class="scen" id="card-scen-UDP_DDOS">
+            <div class="scen-top"><span class="scen-meta mono">L4 · UDP spoof · 6 nguồn</span><span class="scen-code mono">DDoS</span></div>
+            <h3 class="scen-title">UDP Flood — 6 nguồn giả mạo</h3>
+            <p class="scen-desc">Sáu container bơm UDP giả mạo IP, bão volumetric phủ băng thông máy nạn nhân</p>
+            <span class="scen-note">Max: ngắt Internet trước khi bắn</span>
+            <button class="btn-scenario" data-scenario="UDP_DDOS" type="button"></button>
           </article>
 
-          <article class="scen" id="card-scen-I">
-            <div class="scen-top"><span class="scen-meta mono">L3 · ICMP echo · hping3</span><span class="scen-code mono">I</span></div>
-            <h3 class="scen-title">ICMP Echo Ping Flood</h3>
-            <p class="scen-desc">Bão ICMP echo-request liên tục làm quá tải stack mạng hạt nhân Linux của máy Victim.</p>
-            <button class="btn-scenario" data-scenario="I" type="button"></button>
+          <article class="scen" id="card-scen-ICMP_DDOS">
+            <div class="scen-top"><span class="scen-meta mono">L3 · ICMP echo · 6 nguồn</span><span class="scen-code mono">DDoS</span></div>
+            <h3 class="scen-title">ICMP Ping Flood — 6 nguồn</h3>
+            <p class="scen-desc">Sáu container dội echo-request giả mạo IP, quá tải stack mạng nhân Linux. pps cao, TCP/UDP = 0</p>
+            <span class="scen-note">Max: ngắt Internet trước khi bắn</span>
+            <button class="btn-scenario" data-scenario="ICMP_DDOS" type="button"></button>
           </article>
 
-          <article class="scen" id="card-scen-DNS">
-            <div class="scen-top"><span class="scen-meta mono">Reflection · khuếch đại ~40x</span><span class="scen-code mono">DNS</span></div>
+          <article class="scen" id="card-scen-HTTP_DDOS">
+            <div class="scen-top"><span class="scen-meta mono">L7 · HTTP GET · 6 nguồn</span><span class="scen-code mono">DDoS</span></div>
+            <h3 class="scen-title">HTTP Flood L7 — 6 nguồn</h3>
+            <p class="scen-desc">Sáu container gửi GET hợp lệ, cạn worker pool Nginx. ACK ≫ SYN là dấu hiệu tầng ứng dụng</p>
+            <button class="btn-scenario" data-scenario="HTTP_DDOS" type="button"></button>
+          </article>
+
+          <article class="scen scen-wide" id="card-scen-DNS">
+            <div class="scen-top"><span class="scen-meta mono">Reflection · khuếch đại ~40x · 1 nguồn</span><span class="scen-code mono">AMP</span></div>
             <h3 class="scen-title">DNS Amplification</h3>
-            <p class="scen-desc">Truy vấn nhỏ tới reflector BIND9 kèm giả mạo IP nạn nhân; reflector phản xạ gói TXT lớn dội về Victim.</p>
+            <p class="scen-desc">Truy vấn nhỏ tới reflector BIND9 kèm giả mạo IP nạn nhân; reflector phản xạ gói TXT lớn dội về victim</p>
             <button class="btn-scenario" data-scenario="DNS" type="button"></button>
           </article>
         </div>
@@ -146,7 +165,7 @@
         <div class="panel-head">
           <div class="panel-title-group">
             <h2>Nhật ký thực thi</h2>
-            <p class="panel-sub">Lệnh đang chạy, tốc độ phát tải và phản hồi hệ thống theo thời gian thực</p>
+            <p class="panel-sub">Lệnh đang chạy, cường độ phát tải và phản hồi hệ thống theo thời gian thực</p>
           </div>
           <button class="btn-ghost" id="btn-clear-log" type="button">Xóa màn hình</button>
         </div>

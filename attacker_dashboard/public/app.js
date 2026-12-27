@@ -5,7 +5,19 @@
   const ICON_PLAY = `<svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
   const ICON_STOP = `<svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`;
 
+  // Ten hien thi ngan cho tung ma kich ban
+  const NAMES = {
+    SYN_DOS: "SYN · DoS 1 nguồn",
+    SYN_DDOS: "SYN spoof · DDoS 6 nguồn",
+    UDP_DOS: "UDP · DoS 1 nguồn",
+    UDP_DDOS: "UDP spoof · DDoS 6 nguồn",
+    ICMP_DDOS: "ICMP · DDoS 6 nguồn",
+    HTTP_DDOS: "HTTP L7 · DDoS 6 nguồn",
+    DNS: "DNS amplification",
+  };
+
   let activeScenario = null;
+  let intensity = localStorage.getItem("pbl3_intensity") === "paced" ? "paced" : "max";
   let timerInterval = null;
   let startTime = null;
 
@@ -25,10 +37,26 @@
   }
 
   // dat nhan mac dinh cho cac nut kich ban
-  function idleLabel(name) { return `${ICON_PLAY}<span>Phát kịch bản ${name}</span>`; }
-  document.querySelectorAll(".btn-scenario").forEach((b) => {
-    b.innerHTML = idleLabel(b.getAttribute("data-scenario"));
+  function idleLabel() { return `${ICON_PLAY}<span>Phát tải</span>`; }
+  document.querySelectorAll(".btn-scenario").forEach((b) => { b.innerHTML = idleLabel(); });
+
+  // Cong tac cuong do Paced / Max
+  function applyIntensity() {
+    document.querySelectorAll("#intensity-seg .seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-intensity") === intensity);
+    });
+    // pps chi dung o che do Paced -> lam mo khi Max
+    const ppsField = inputPps.closest(".field");
+    if (ppsField) ppsField.classList.toggle("dim", intensity === "max");
+  }
+  document.querySelectorAll("#intensity-seg .seg-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      intensity = b.getAttribute("data-intensity") === "paced" ? "paced" : "max";
+      localStorage.setItem("pbl3_intensity", intensity);
+      applyIntensity();
+    });
   });
+  applyIntensity();
 
   // 1. WebSocket
   let ws = null;
@@ -115,7 +143,11 @@
     const pps = parseInt(inputPps.value.trim() || 200, 10);
     if (!target) { alert("Vui lòng nhập IP máy nạn nhân trước khi kích hoạt."); inputTarget.focus(); return; }
     try {
-      const res = await fetch("/api/attack/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scenario, target, port, reflector, pps }) });
+      const res = await fetch("/api/attack/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scenario, intensity, target, port, reflector, pps }),
+      });
       const data = await res.json();
       if (!data.ok) alert("Lỗi: " + (data.error || "Không thể khởi chạy kịch bản"));
     } catch (e) { alert("Lỗi kết nối máy chủ điều khiển: " + e.message); }
@@ -132,19 +164,20 @@
     document.querySelectorAll(".scen").forEach((card) => {
       card.classList.remove("active");
       const b = card.querySelector(".btn-scenario");
-      if (b) b.innerHTML = idleLabel(b.getAttribute("data-scenario"));
+      if (b) b.innerHTML = idleLabel();
     });
 
     if (scen) {
       setChip(attackPill, "live");
-      attackText.textContent = `đang phát: ${scen.name} · ${scen.pps} pps`;
+      const lv = scen.intensity === "paced" ? `paced ${scen.pps} pps` : "max";
+      attackText.textContent = `${NAMES[scen.name] || scen.name} · ${lv}`;
       const card = $(`card-scen-${scen.name}`);
       if (card) {
         card.classList.add("active");
         const b = card.querySelector(".btn-scenario");
         if (b) b.innerHTML = `${ICON_STOP}<span>Đang phát · nhấn để dừng</span>`;
       }
-      timer.style.display = "flex";
+      timer.style.display = "inline-flex";
       startTime = scen.startTime || Date.now();
       if (!timerInterval) timerInterval = setInterval(updateTimer, 1000);
       updateTimer();
