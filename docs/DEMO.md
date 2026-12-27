@@ -37,6 +37,8 @@ sg docker -c 'docker compose up -d --build'
 
 > Nếu gõ `docker ...` chạy được mà không báo lỗi quyền, thì bỏ phần `sg docker -c '...'`, gõ thẳng lệnh bên trong.
 
+> **Model ML đã có sẵn trong repo** (`detection/window_model.joblib`), nên lệnh detector có cờ `--ml` chạy được ngay sau khi clone. Nếu vì lý do gì file này thiếu, cứ **bỏ cờ `--ml`** — detector vẫn chạy đầy đủ bằng luật, chỉ không có ô "Máy học".
+
 ---
 
 ## 1. Chuẩn bị trước buổi (khoảng 3 phút)
