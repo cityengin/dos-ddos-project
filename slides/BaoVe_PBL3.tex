@@ -90,7 +90,7 @@
   \begin{itemize}\itemsep0.8em
     \item DoS/DDoS: làm nghẽn dịch vụ bằng lưu lượng giả.
     \item Rất phổ biến, khó tách khỏi người dùng thật.
-    \item Cần một môi trường \textbf{an toàn} để mô phỏng và phát hiện.
+    \item Cần môi trường an toàn để mô phỏng và phát hiện.
   \end{itemize}
 \end{frame}
 
@@ -112,7 +112,7 @@
   \begin{itemize}\itemsep0.8em
     \item \textbf{DoS}: tấn công từ một nguồn.
     \item \textbf{DDoS}: nhiều nguồn, hoặc một máy giả mạo hàng nghìn IP.
-    \item Phân biệt dựa vào: số nguồn \,+\, mức độ tập trung của lưu lượng.
+    \item Phân biệt bằng số nguồn và mức độ tập trung của lưu lượng.
   \end{itemize}
 \end{frame}
 
@@ -152,11 +152,11 @@
   \end{tikzpicture}
 
   \vspace{0.8em}
-  Mạng riêng \texttt{dos-lab} 172.30.0.0/24 -- mọi lưu lượng nằm trong lab.
+  Mạng riêng \texttt{dos-lab} (172.30.0.0/24); mọi lưu lượng nằm trong lab.
 \end{frame}
 
 % 8 -------------------------------------------------------------------
-\begin{frame}{Phát hiện -- nguyên lý}
+\begin{frame}{Nguyên lý phát hiện}
   \begin{itemize}\itemsep0.8em
     \item Cửa sổ thời gian 1 giây.
     \item Đếm: gói, SYN, ACK, số nguồn, số cổng đích.
@@ -167,7 +167,7 @@
 % 9 -------------------------------------------------------------------
 \begin{frame}{Phân loại DoS / DDoS}
   \begin{itemize}\itemsep0.8em
-    \item Số nguồn \,+\, tỷ trọng của nguồn lớn nhất.
+    \item Số nguồn và tỷ trọng của nguồn lớn nhất.
     \item Entropy địa chỉ nguồn: đo độ phân tán.
     \item Cờ ``SYN flood'' khi rất ít ACK trả về.
   \end{itemize}
@@ -194,11 +194,11 @@
 \end{frame}
 
 % 12 ------------------------------------------------------------------
-\begin{frame}{Phòng thủ -- chặn vòng kín}
+\begin{frame}{Phòng thủ: chặn vòng kín}
   \begin{itemize}\itemsep0.8em
     \item Chặn nguồn vượt ngưỡng, có thời hạn (TTL) tự hết.
     \item Token bucket hạn chế SYN cho tấn công giả mạo.
-    \item Đếm trước, chặn sau -- không chặn vĩnh viễn.
+    \item Đếm trước rồi mới chặn; không chặn vĩnh viễn.
   \end{itemize}
 \end{frame}
 
@@ -234,8 +234,8 @@
 % 16 ------------------------------------------------------------------
 \begin{frame}{Kết luận}
   \begin{itemize}\itemsep0.8em
-    \item Luật ngưỡng + học máy + XDP phối hợp: phát hiện nhanh, chặn hiệu quả.
-    \item Toàn bộ an toàn, có thể chạy lại trong lab cô lập.
+    \item Kết hợp luật ngưỡng, học máy và XDP giúp phát hiện nhanh và chặn được tấn công.
+    \item Mọi thứ chạy trong lab cô lập nên an toàn và lặp lại được.
   \end{itemize}
   \vfill
   {\centering\large Cảm ơn thầy/cô đã lắng nghe!\par}
