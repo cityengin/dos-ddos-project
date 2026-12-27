@@ -250,14 +250,17 @@ function broadcast(obj) {
 
 // Suy ra loai tan cong tu cac co detector. Dung CHUNG mot cho (server + lich su)
 // de nhan quan client (app.js) va nhat ky khong lech nhau. Thu tu uu tien phai
-// khop app.js: SYN -> DNS amp (UDP sport 53) -> UDP -> L7 (co ACK/SYN) -> ICMP/the tich.
+// khop app.js: SYN -> DNS amp (UDP sport 53) -> UDP -> L7 (ACK-nang) -> ICMP/the tich.
 // Truoc day thieu nhanh dns_amp nen DNS amplification bi ghi nham thanh "UDP Flood".
+// L7/HTTP la ACK-nang: ACK chiem phan dang ke tong goi. ICMP flood co pps rat cao nhung
+// ACK chi o muc nen (benign) -> ty le ACK/pps ~0 -> roi xuong nhanh Volumetric/ICMP (L3).
+// Truoc day dieu kien "ACK>0 hoac SYN>0" bat nham ICMP thanh "HTTP Flood (L7)" vi nen benign.
 function inferAttackType(d) {
   if (!d || !d.triggered) return null;
   if (d.syn_flood) return "SYN Flood (L4)";
   if (d.dns_amp) return "DNS Amplification";
   if (d.udp_flood) return "UDP Flood (L4)";
-  if ((d.ack || 0) > 0 || (d.syn || 0) > 0) return "HTTP Flood (L7)";
+  if ((d.ack || 0) >= Math.max(5, (d.pps || 0) * 0.2)) return "HTTP Flood (L7)";
   return "Volumetric / ICMP (L3)";
 }
 

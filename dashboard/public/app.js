@@ -138,7 +138,9 @@
       if (d.syn_flood) atk = "SYN Flood (L4)";
       else if (d.dns_amp) atk = "DNS Amplification";
       else if (d.udp_flood) atk = "UDP Flood (L4)";
-      else if ((d.ack || 0) > 0 || (d.syn || 0) > 0) atk = "HTTP Flood (L7)";
+      // L7/HTTP la ACK-nang (ACK chiem phan dang ke tong goi); ICMP flood co pps cao nhung
+      // ACK chi o muc nen -> roi xuong nhanh Volumetric/ICMP (L3). Truoc day "ACK>0" bat nham ICMP.
+      else if ((d.ack || 0) >= Math.max(5, (d.pps || 0) * 0.2)) atk = "HTTP Flood (L7)";
       else if (triggered) atk = "Volumetric / ICMP (L3)";
     }
 
