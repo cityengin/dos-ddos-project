@@ -138,12 +138,30 @@ class EbpfCounter:
         text = BPF_TEXT.replace("VICTIM_IP", str(vip))
         self.b = BPF(text=text)
         fn = self.b.load_func("xdp_count", BPF.XDP)
-        self.flags = BPF.XDP_FLAGS_SKB_MODE
-        try:
-            self.b.remove_xdp(iface, self.flags)
-        except Exception:
-            pass
-        self.b.attach_xdp(iface, fn, self.flags)
+        # Thu gan XDP NATIVE (DRV) truoc roi moi den generic (SKB).
+        # Ly do: voi flood --rand-source line-rate (moi goi mot IP nguon moi), che do SKB/generic
+        # chay trong ngan xep bi NGOP -> chuong trinh khong kip chay het goi -> bo dem tut ve
+        # ~baseline (tan cong gia mao Max bi bao BENIGN). Native chay thang trong driver (truoc skb)
+        # nen dem duoc o line-rate. Neu driver/veth khong ho tro native thi fallback ve SKB (hanh vi cu).
+        import sys as _sys
+        self.flags = None
+        last_err = None
+        for _flags in (BPF.XDP_FLAGS_DRV_MODE, BPF.XDP_FLAGS_SKB_MODE):
+            try:
+                try:
+                    self.b.remove_xdp(iface, _flags)
+                except Exception:
+                    pass
+                self.b.attach_xdp(iface, fn, _flags)
+                self.flags = _flags
+                break
+            except Exception as e:
+                last_err = e
+        if self.flags is None:
+            raise RuntimeError("Khong gan duoc XDP (ca DRV lan SKB) tren %s: %s" % (iface, last_err))
+        _mode = "native/DRV" if self.flags == BPF.XDP_FLAGS_DRV_MODE else "generic/SKB"
+        _sys.stderr.write("[*] XDP counter mode: %s tren %s\n" % (_mode, iface))
+        _sys.stderr.flush()
         self._counters = self.b["counters"]
         self._src = self.b["src_ips"]
         self._dports = self.b["dports"]
