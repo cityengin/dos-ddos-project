@@ -104,7 +104,41 @@
         </button>
       </section>
 
-      <!-- 6 do thi chuoi thoi gian (uPlot) -->
+      <!-- Dac trung detector (11 tin hieu) + bieu do goi/SYN -->
+      <details class="details-feats" open>
+        <summary>Đặc trưng chi tiết — 11 tín hiệu detector &amp; biểu đồ gói/SYN</summary>
+        <section class="grid-main">
+          <div class="panel panel-chart">
+            <div class="panel-head">
+              <div class="panel-title-group">
+                <h2>Lưu lượng vào Victim</h2>
+                <p class="panel-sub">Tổng gói/giây (đậm) và SYN/giây (mờ) trong 60 giây gần nhất</p>
+              </div>
+              <div class="chart-readout">
+                <span class="readout-val mono" id="val-pps">0</span>
+                <span class="readout-unit">pkts/s</span>
+              </div>
+            </div>
+            <div class="chart-main-wrap">
+              <canvas id="chart-main"></canvas>
+            </div>
+            <div class="chart-foot mono" id="stats-pps">max 0 &middot; avg 0</div>
+          </div>
+
+          <div class="panel panel-feats">
+            <div class="panel-head">
+              <div class="panel-title-group">
+                <h2>Đặc trưng detector</h2>
+                <p class="panel-sub">11 tín hiệu đầu vào của mô hình ML</p>
+              </div>
+            </div>
+            <div class="feat-table" id="feat-table" role="table">
+              <!-- rows injected by app.js -->
+            </div>
+          </div>
+        </section>
+      </details>
+
       <section class="charts-head">
         <div class="panel-title-group">
           <h2>Giám sát máy Victim theo thời gian</h2>
@@ -147,41 +181,6 @@
           <div class="src-empty" id="history-empty">Chưa ghi nhận đợt tấn công nào.</div>
         </div>
       </section>
-
-      <!-- Dac trung chi tiet (thu gon) -->
-      <details class="details-feats">
-        <summary>Đặc trưng chi tiết — 11 tín hiệu detector &amp; biểu đồ gói/SYN</summary>
-        <section class="grid-main">
-          <div class="panel panel-chart">
-            <div class="panel-head">
-              <div class="panel-title-group">
-                <h2>Lưu lượng vào Victim</h2>
-                <p class="panel-sub">Tổng gói/giây (đậm) và SYN/giây (mờ) trong 60 giây gần nhất</p>
-              </div>
-              <div class="chart-readout">
-                <span class="readout-val mono" id="val-pps">0</span>
-                <span class="readout-unit">pkts/s</span>
-              </div>
-            </div>
-            <div class="chart-main-wrap">
-              <canvas id="chart-main"></canvas>
-            </div>
-            <div class="chart-foot mono" id="stats-pps">max 0 &middot; avg 0</div>
-          </div>
-
-          <div class="panel panel-feats">
-            <div class="panel-head">
-              <div class="panel-title-group">
-                <h2>Đặc trưng detector</h2>
-                <p class="panel-sub">11 tín hiệu đầu vào của mô hình ML</p>
-              </div>
-            </div>
-            <div class="feat-table" id="feat-table" role="table">
-              <!-- rows injected by app.js -->
-            </div>
-          </div>
-        </section>
-      </details>
 
       <!-- Sources + event log -->
       <section class="grid-split">
