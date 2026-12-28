@@ -93,7 +93,7 @@ Toàn bộ bài lab chạy trong môi trường ảo hóa cô lập hoàn toàn 
 2. **L3/L4 UDP Flood (Tầng mạng & Giao vận)**: Gửi khối lượng lớn gói tin UDP không hướng kết nối đến các cổng ngẫu nhiên, làm nghẽn toàn bộ băng thông và buộc máy nạn nhân tiêu hao CPU để sinh thông điệp ICMP Port Unreachable.
 3. **L3 ICMP Echo Flood (Tầng mạng)**: Bơm lưu lượng ping cường độ tối đa (`hping3 --icmp` hoặc `ping -f`) nhằm bão hòa đường truyền vật lý của mạng nạn nhân.
 4. **L7 HTTP Flood (Tầng ứng dụng)**: Mở hàng trăm kết nối TCP hoàn tất và liên tục gửi yêu cầu HTTP GET/POST với cờ Keep-Alive. Các yêu cầu này chiếm dụng toàn bộ worker thread trong pool xử lý của máy chủ web, khiến dịch vụ ngưng trệ dù băng thông mạng chưa cạn kiệt.
-5. **DNS Amplification (Phản xạ & Khuếch đại)**: Gửi truy vấn DNS nhỏ (EDNS0) tới reflector `172.30.0.30`, **giả mạo IP nguồn = victim**, khiến reflector dội phản hồi lớn (~40–50×) về victim. Victim nhận gói UDP source-port 53; detector gắn nhãn `[DNS amp]`. Chặn **per-source** trị được (ít reflector thật). Chi tiết: [`docs/LyThuyet_DoS_DDoS.md`](docs/LyThuyet_DoS_DDoS.md) §3.4.
+5. **DNS Amplification (Phản xạ & Khuếch đại)**: Gửi truy vấn DNS nhỏ (EDNS0) tới reflector `172.30.0.30`, **giả mạo IP nguồn = victim**, khiến reflector dội phản hồi lớn (~40–50×) về victim. Victim nhận gói UDP source-port 53; detector gắn nhãn `[DNS amp]`. Chặn **per-source** trị được (ít reflector thật).
 
 ---
 
