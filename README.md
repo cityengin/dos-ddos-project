@@ -260,7 +260,6 @@ Nhờ sửa lỗi token bucket bật ngầm, mỗi kịch bản được chạy 
 > - Ngay cả khi chưa chặn, khách hợp lệ vẫn được phục vụ 100% nhờ SYN cookies của kernel và nginx phục vụ trang tĩnh. Lab Docker chạy trên một máy (card ảo veth) nên **không có giới hạn băng thông** và không tái hiện được nghẽn đường truyền; lợi ích chính của `--block` trong lab là bỏ lưu lượng trước ngăn xếp TCP/IP và kéo độ trễ về mức nền (C: p95 8.1 → 3.5 ms).
 > - Hai lớp phòng thủ đã được **đo tách riêng ngày 24/12/2026** (sau khi sửa lỗi token bucket bật ngầm) — xem bảng "Tách hai lớp phòng thủ" ngay dưới mục này. Số "bật chặn" gộp cũ (A 99.9%, DNS 94.9%) khớp với cột *kết hợp* của bảng mới; còn riêng chặn-theo-nguồn cho A là 94.9%.
 > - Các kịch bản giả mạo nguồn (B/U/I) chưa được đo lại: mạng `dos-lab` không đặt `internal: true` và host bật chuyển tiếp gói, nên gói SYN-ACK/ICMP mà victim gửi tới các IP giả có thể đi ra Internet qua NAT của host. Chỉ nên chạy các kịch bản này khi máy host đã ngắt Internet.
-> - Dữ liệu và script đo: `docs/TESTING.md` mục 7–9.
 
 
 ---
@@ -380,10 +379,7 @@ docker compose ps
 │   └── plot_attack.py            # Vẽ đồ thị diễn biến lưu lượng từ file log CSV
 │
 ├── results/final/                # Dữ liệu đo đạc CSV và hình ảnh biểu đồ chính thức
-├── results/latency_ms/           # Lần chạy lại có mốc ms, dùng cho cột độ trễ (Bảng 6 báo cáo)
-└── docs/                         # Tài liệu thuyết minh lý thuyết và hướng dẫn kỹ thuật
-    ├── LyThuyet_DoS_DDoS.md      # Cẩm nang lý thuyết toàn diện về tấn công & phát hiện
-    └── TESTING.md                # Quy trình kiểm thử, xác minh và tái lập kết quả
+└── results/latency_ms/           # Lần chạy lại có mốc ms, dùng cho cột độ trễ (Bảng 6 báo cáo)
 ```
 
 ---
