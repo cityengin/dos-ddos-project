@@ -76,7 +76,7 @@ Toàn bộ bài lab chạy trong môi trường ảo hóa cô lập hoàn toàn 
 │ • Nginx Server  │     └───────────────┘       └───────────────┘       └───────────────┘
 │ • chung netns:  │             │                       │                       │
 │   container     │◄────────────┴───────────────────────┴───────────────────────┘
-│   detector      │          Lưu lượng tấn công tự động qua run_ddos.sh / run_demo.sh
+│   detector      │          Lưu lượng tấn công từ bảng điều khiển phát tải attacker_dashboard
 └─────────────────┘
 ```
 
@@ -313,13 +313,8 @@ docker compose ps
   ```
   Truy cập giao diện Web tại: **`http://localhost:3000`**.
 
-* **Terminal 2: Chạy kịch bản tự động diễn tập 6 pha tấn công**
-  ```bash
-  cd ~/dos-ddos-project
-  ./run_demo.sh
-  ```
+* **Terminal 2: Bảng điều khiển phát tải Web (1-click, kèm demo phòng thủ)**
 
-* **Hoặc — Bảng điều khiển phát tải Web (1-click, kèm demo phòng thủ)**
   ```bash
   node attacker_dashboard/server.js --port 4000
   ```
@@ -333,9 +328,6 @@ docker compose ps
 .
 ├── banner.svg                    # Đồ họa minh họa kiến trúc và vector đặc trưng
 ├── docker-compose.yml            # Định nghĩa hệ thống container ảo hóa mạng dos-lab
-├── run_demo.sh                   # Kịch bản tự động chạy diễn tập 6 pha tấn công demo
-├── run_ddos.sh                   # Script điều phối tấn công trong Docker (6 botnet)
-│
 ├── attacks/                      # Công cụ và kịch bản phát sinh lưu lượng
 │   ├── benign_dynamic_users.py   # Mô phỏng người dùng duyệt web thực tế ngẫu nhiên
 │   ├── benign_gen.py             # Sinh lưu lượng nền hợp lệ phục vụ tập dữ liệu
